@@ -182,3 +182,36 @@ def test_the_model_sent_to_claude_is_the_one_given(tmp_path, monkeypatch):
     sent = fake_claude(monkeypatch, reply())
     drafting.draft_page(scan(tmp_path), "claude-haiku-5-5")
     assert sent[0]["model"] == "claude-haiku-5-5"
+
+
+# --- keeping the model's chatter out of the draft ---
+
+def test_only_the_text_inside_the_transcription_tags_is_kept(tmp_path, monkeypatch):
+    fake_claude(monkeypatch, reply("Here is the page:\n<transcription>\nDear Ada,\nthe weather [was?] fine.\n</transcription>\nHope that helps!"))
+    assert drafting.draft_page(scan(tmp_path), "m") == "Dear Ada,\nthe weather [was?] fine."
+
+
+def test_when_the_model_corrects_itself_the_last_block_wins(tmp_path, monkeypatch):
+    chatter = ("<transcription>I got my first internship as a Pivot ...</transcription>\n"
+               "Wait, I should transcribe faithfully.\n"
+               "<transcription>I got my first internship as Pivot.</transcription>")
+    fake_claude(monkeypatch, reply(chatter))
+    assert drafting.draft_page(scan(tmp_path), "m") == "I got my first internship as Pivot."
+
+
+def test_a_reply_without_tags_is_used_as_it_is(tmp_path, monkeypatch):
+    fake_claude(monkeypatch, reply("Dear Ada"))
+    assert drafting.draft_page(scan(tmp_path), "m") == "Dear Ada"
+
+
+def test_empty_tags_count_as_unreadable(tmp_path, monkeypatch):
+    fake_claude(monkeypatch, reply("<transcription>  </transcription>"))
+    with pytest.raises(drafting.DraftError) as error:
+        drafting.draft_page(scan(tmp_path), "m")
+    assert error.value.message == drafting.UNREADABLE_MESSAGE
+
+
+def test_the_prompt_demands_the_tags_and_no_commentary():
+    prompt = drafting.SYSTEM_PROMPT
+    assert "<transcription>" in prompt and "</transcription>" in prompt
+    assert "Do not correct yourself" in prompt
