@@ -215,3 +215,8 @@ def test_the_prompt_demands_the_tags_and_no_commentary():
     prompt = drafting.SYSTEM_PROMPT
     assert "<transcription>" in prompt and "</transcription>" in prompt
     assert "Do not correct yourself" in prompt
+
+
+def test_the_prompt_asks_for_crossed_out_text_to_be_kept_in_tildes():
+    assert "~~text~~" in drafting.SYSTEM_PROMPT
+    assert "crossed out" in drafting.SYSTEM_PROMPT

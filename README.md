@@ -105,7 +105,7 @@ Notes:
 
 - [ ] "Generate draft" button for each page
 - [ ] Keep original spelling and line breaks
-- [ ] Mark unreadable words `[illegible]` and uncertain ones `[word?]`
+- [ ] Mark unreadable words `[illegible]`, uncertain ones `[word?]` and crossed-out text `~~text~~`
 - [ ] Never overwrite reviewed text
 - [ ] Show a clear message if the call fails
 - [ ] Compare Haiku and Sonnet on five sample pages against manual transcriptions
