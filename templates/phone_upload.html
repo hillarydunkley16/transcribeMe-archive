@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Send letter photos</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 0; padding: 1.5rem; max-width: 30rem; }
+        h1 { font-size: 1.4rem; }
+        input[type=file] { display: block; width: 100%; margin: 1rem 0; font-size: 1rem; }
+        button { width: 100%; padding: 0.9rem; font-size: 1.1rem; }
+        .error { color: #b00020; }
+        #count { min-height: 1.5rem; }
+    </style>
+</head>
+<body>
+    <h1>Send photos of your letter</h1>
+    <p>Take a photo of each page, in order. Then tap Send. They will appear on your computer as one letter.</p>
+    {% if error_message %}
+    <p class="error" role="alert">{{ error_message }}</p>
+    {% endif %}
+    <form id="form" method="post" action="{{ url_for('phone_upload', token=token) }}" enctype="multipart/form-data">
+        <input id="camera" type="file" name="file" accept="image/*" capture="environment" multiple>
+        <p id="count" aria-live="polite"></p>
+        <button id="send" type="submit">Send</button>
+    </form>
+    <script>
+        // A camera input takes one shot at a time, so keep every shot and send them all together.
+        const camera = document.getElementById('camera');
+        const count = document.getElementById('count');
+        const send = document.getElementById('send');
+        const shots = new DataTransfer();
+        function show() {
+            count.textContent = shots.files.length + (shots.files.length === 1 ? ' photo ready' : ' photos ready') + '. Take the next page, or tap Send.';
+            send.disabled = shots.files.length === 0;
+        }
+        send.disabled = true;
+        camera.addEventListener('change', () => {
+            for (const file of camera.files) shots.items.add(file);
+            show();
+        });
+        document.getElementById('form').addEventListener('submit', () => { camera.files = shots.files; });
+    </script>
+</body>
+</html>

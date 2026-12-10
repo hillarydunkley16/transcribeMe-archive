@@ -1,0 +1,88 @@
+{% extends "layout.html" %}
+
+{% block title %}
+    DETAILS
+{% endblock %}
+
+{% block main %}
+<script src="{{ url_for('static', filename='autosave.js') }}" defer></script>   
+<script src="{{ url_for('static', filename='magnify.js') }}" defer></script> 
+<script src = "{{url_for('static', filename = 'tags.js')}}" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='index.css') }}">
+
+{% if pages%}
+<!-- make a page to dynamically view a given letter and update the transcription -->
+    <form action = "/submit" method = "post">
+    <div id="tags_container" data-tags='{{ letter.tags | map(attribute="name") | list | tojson }}'></div>
+    <input name = "id" value = "{{letter.id}}" type = "hidden" />
+    <div class="row mb-3">
+        <div class="col-md-4"><label class="form-label" for="sender">Sender</label>
+            <input class="form-control" id="sender" name="sender" type="text" value="{{ letter.sender or '' }}"></div>
+        <div class="col-md-4"><label class="form-label" for="recipient">Recipient</label>
+            <input class="form-control" id="recipient" name="recipient" type="text" value="{{ letter.recipient or '' }}"></div>
+        <div class="col-md-4"><label class="form-label" for="date">Date</label>
+            <input class="form-control" id="date" name="date" type="date" value="{{ letter.letter_date or '' }}"></div>
+    </div>
+    <select name = "status">
+        <option value ="draft" {% if letter.status != "reviewed" %}selected{% endif %}>
+            Draft
+        </option>
+        <option value ="reviewed" {% if letter.status == "reviewed" %}selected{% endif %}>
+            Reviewed
+        </option>
+    </select>
+
+    {% for page in pages%}
+    <div class="container">
+        <div class="row ">
+        <div class="col-md-6">
+            {% if page.file_path.lower().endswith('.pdf') %}
+            <iframe class="float-right" src="{{ url_for('view_file', filename=page.file_path) }}" width="100%" height="500px"></iframe>
+            {% else %}
+            <!-- Images have no built-in zoom, so clicking opens the full-size image in a new tab -->
+            <div class="img-magnifier-container">
+                <!-- <a href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank"> -->
+                    <img class="img-fluid" src="{{ url_for('view_file', filename=page.file_path) }}" id="{{ page.id }}" alt="Page {{ page.page_number }}">
+                <!-- </a> -->
+            </div>
+            
+            {% endif %}
+        </div>
+        <div class="col-md-6">
+            {% set preview = previews.get(page.id) if previews else none %}
+            {% if preview %}
+            <div class="matches" aria-label="Matches for {{ query }}">
+                <strong>Matches for "{{ query }}":</strong>
+                <div>{{ preview }}</div>
+            </div>
+            {% endif %}
+            <textarea class="float-right form-control form-control-lg" placeholder = "Transcription text here..." name = "{{page.id}}">{{ page.transcription or "" }}</textarea>
+            <p></p>
+        </div>
+        </div>
+    </div>
+    {% endfor %}    
+    <button type = "submit">Update details</button>
+    </form>
+    {% endif %}
+    {% if error_message %}
+    <p>{{ error_message }}</p>
+    {% endif %}
+    <!-- <script>
+        const input = document.createElement('input');
+        input.placeholder = 'Type to add...';
+        const list = document.createElement('ul');
+        
+        input.addEventListener('keydown', e => {
+          if (e.key === 'Enter' && input.value.trim()) {
+            e.preventDefault();
+            const li = document.createElement('li');
+            li.textContent = input.value.trim(); // new user entry
+            list.appendChild(li);
+            input.value = '';
+          }
+        });
+        
+        document.getElementById('container').append(input, list);
+        </script> -->
+{% endblock %}

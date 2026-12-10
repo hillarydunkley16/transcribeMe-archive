@@ -1,0 +1,50 @@
+from extensions import db
+
+
+class User(db.Model):
+    __tablename__ = "users"
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.Text, nullable=False)
+    hash = db.Column(db.Text, nullable=False)
+    letters = db.relationship("Letter", backref="owner")
+
+
+class Letter(db.Model):
+    __tablename__ = "letters"
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    letter_date = db.Column(db.Text)
+    sender = db.Column(db.Text)
+    recipient = db.Column(db.Text)
+    status = db.Column(db.Text, nullable=False, default="draft")
+    pages = db.relationship("Page", backref="letter", order_by="Page.page_number")
+    filename = db.Column(db.Text)
+    tags = db.relationship("Tag", backref="letter", cascade="all, delete-orphan", order_by="Tag.id")
+
+
+class Page(db.Model):
+    __tablename__ = "pages"
+    id = db.Column(db.Integer, primary_key=True)
+    letter_id = db.Column(db.Integer, db.ForeignKey("letters.id"), nullable=False)
+    page_number = db.Column(db.Integer, nullable=False)
+    file_path = db.Column(db.Text, nullable=False)
+    transcription = db.Column(db.Text)
+
+
+class Tag(db.Model):
+    __tablename__ = "tags"
+    id = db.Column(db.Integer, primary_key=True)
+    letter_id = db.Column(db.Integer, db.ForeignKey("letters.id"), nullable=False)
+    name = db.Column(db.Text, nullable=False)
+
+
+class Pairing(db.Model):
+    """A short-lived link that lets a phone upload one letter for a user. Only the token's hash is stored."""
+    __tablename__ = "pairings"
+    id = db.Column(db.Integer, primary_key=True)
+    token_hash = db.Column(db.Text, nullable=False, unique=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    created_at = db.Column(db.Integer, nullable=False)
+    expires_at = db.Column(db.Integer, nullable=False)  # seconds since the epoch
+    status = db.Column(db.Text, nullable=False, default="waiting")  # waiting, claimed or done
+    letter_id = db.Column(db.Integer)  # set when done; no foreign key so deleting the letter is unaffected

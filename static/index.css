@@ -1,0 +1,30 @@
+* {box-sizing: border-box;}
+
+.img-magnifier-container {
+  position: relative;
+}
+
+.img-magnifier-glass {
+  position: absolute;
+  border: 3px solid #000;
+  border-radius: 50%;
+  cursor: none;
+  /* Hidden until the mouse is over the image; ignores the mouse so the image keeps getting hover events */
+  visibility: hidden;
+  pointer-events: none;
+  /*Set the size of the magnifier glass:*/
+  width: 100px;
+  height: 100px;
+}
+
+#tags_container ul { 
+  list-style: none;
+}
+
+.matches {
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #ffc107;
+  background: #fffbe6;
+  white-space: pre-wrap;
+}

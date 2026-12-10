@@ -1,0 +1,76 @@
+   {% extends "layout.html" %}
+
+   {% block title %}
+       UPLOAD
+   {% endblock %}
+   
+   {% block main %}
+   <script src="{{ url_for('static', filename='magnify.js') }}" defer></script>   
+   <h1>UPLOAD PAGE</h1>
+    <form action="/upload" method="post" enctype="multipart/form-data">
+        <input type = "file" name = "file" accept=".pdf,.png,.jpg,.jpeg" multiple>
+        <input type = "text" name = "sender" placeholder="Sender">
+        <input type = "text" name = "recipient" placeholder="Recipient">
+        <input type = "date" name = "date" placeholder="Date">
+        <button type = "submit">Upload File</button>
+   </form>
+   <div id="phoneUpload" class="my-3">
+       <button type="button" id="phoneBtn">Upload from phone</button>
+       <div id="phonePanel" hidden>
+           <div id="phoneQr" style="max-width: 220px;"></div>
+           <p>Or open this on your phone: <code id="phoneUrl"></code></p>
+           <p id="phoneLocalhost" hidden><strong>Your phone can't reach "localhost".</strong> Open this site by your computer's own Wi-Fi address (it looks like 192.168.x.x:5000, with the numbers replaced by your computer's; on a Mac, run "ipconfig getifaddr en0" in Terminal), then make a new code.</p>
+           <p id="phoneStatus" role="status"></p>
+       </div>
+   </div>
+   <script src="{{ url_for('static', filename='pair.js') }}" defer></script>
+   {% if success_message %}
+    <p>{{ success_message }}</p>
+    
+   {% endif %}
+   {% if pages%}
+   <form action = "/submit" method = "post">  
+    <input name = "id" value = {{id}} type = "hidden" />
+    <select name = "status">
+        <option value ="draft">
+            Draft
+        </option>
+        <option value ="reviewed">
+            Reviewed
+        </option>
+    </select>
+    <select class="ui search dropdown" multiple>
+        <option value="apple">Apple</option>
+        <option value="banana">Banana</option>
+      </select>
+    {% for page in pages%}
+    <div class="container">
+        <div class="row ">
+          <div class="col-md-6">
+            {% if page.file_path.lower().endswith('.pdf') %}
+            <iframe class="float-right" src="{{ url_for('view_file', filename=page.file_path) }}" width="100%" height="500px"></iframe>
+            {% else %}
+            <!-- Images have no built-in zoom, so clicking opens the full-size image in a new tab -->
+            <a href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank">
+                <img class="img-fluid" src="{{ url_for('view_file', filename=page.file_path) }}" id = {{page.id}} alt="Page {{ page.page_number }}">
+            </a>
+            {% endif %}
+          </div>
+          <div class="col-md-6">
+            <textarea class="float-right form-control form-control-lg" type = "text" placeholder = "Transcription text here..." name = "{{page.id}}">{{transcription_text}}</textarea>
+          </div>
+        </div>
+    </div>
+    {% endfor %}    
+    <button type = "submit">Submit transcriptions</button>
+    </form>
+   {% endif %}
+   {% if error_message %}
+    <p>{{ error_message }}</p>
+   {% endif %}
+   <script>
+    // allowAdditions lets users type and submit new choices
+    $('.ui.dropdown').dropdown({ allowAdditions: true });
+    </script>
+   {% endblock %}
+   

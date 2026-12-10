@@ -1,0 +1,144 @@
+# YOUR PROJECT TITLE
+
+#### Video Demo:
+
+#### Description:
+
+TODO
+
+# Letter Archive
+
+A private web app for uploading scanned letters, transcribing them and searching them. It is a CS50 final project that works fully without AI, with Claude planned for first-draft transcriptions.
+
+## Tech Stack
+
+
+| Part           | Choice                                  |
+| -------------- | --------------------------------------- |
+| Backend        | Python with Flask                       |
+| Database       | SQLite                                  |
+| Frontend       | HTML, CSS, JavaScript                   |
+| AI (from v2.0) | Claude API, called only from the server |
+| Demo data      | Sample letters only, no client material |
+
+
+
+
+## Versions
+
+v1.0 is the minimum to submit. Each later version starts only when the one before it works.
+
+### v1.0: Manual archive
+
+- [x] Register, log in, log out
+- [x] Add a letter with date, sender and recipient
+- [x] Upload one or more page images, kept in order
+- [x] Type a transcription beside each page image
+- [x] Mark a letter as draft or reviewed
+- [x] Browse by date and search by keyword
+
+**Done when:** a new user can upload a two-page letter, transcribe it and find it by searching.
+letter metadata 
+
+```html
+  <!-- <td>{{letter.transcribed_pages[:20]}}</td> -->
+```
+
+**documents** (one row per uploaded PDF)
+
+- `id` (primary key)
+- `user_id` (foreign key to `users.id`)
+- `folder_name` (the subfolder under `uploads`)
+- `original_filename`
+- `sender`
+- `recipient`
+- `letter_date`
+- `page_count`
+- `uploaded_at`
+
+**pages** (one row per page of a document, holds the transcription)
+
+- `id` (primary key)
+- `document_id` (foreign key to `documents.id`)
+- `page_number`
+- `transcription` (text, can start empty)
+- `updated_at`
+- a unique constraint on (`document_id`, `page_number`)
+
+make a transcriptions table 
+
+file type --> comes from file
+
+sender --> form  
+recipient --> form  
+date --> form 
+
+### v1.1: Easier transcribing and organizing
+
+- [x] Zoom and pan on the scan
+- [x] Autosave
+- [x] Tag letters, then filter the home list by tag (free-text tags, no person/place/topic types)
+- [x] Full-text search with highlighted matches (SQLite FTS5)
+- [x] Delete
+- [x] Upload from a phone by scanning a QR code (see below)
+
+**Done when:** you can transcribe a page without pressing save and filter letters by a person.
+
+#### Phone upload via QR code
+
+Photograph a letter with a phone and have it appear on the computer, the same way identity-verification sites pair a phone with a desktop session.
+
+1. The upload page asks the server for a pairing session. The server creates a random token (`secrets.token_urlsafe`), stores it with the user's id and an expiry of about 10 minutes, and shows a QR code of `/m/<token>`.
+2. The phone scans the code and opens a bare upload page with `<input type="file" accept="image/*" capture="environment">`, which opens the camera. The token is the credential, so no login is needed on the phone.
+3. The phone POSTs one or more photos to the token. The server runs the same validation as the normal upload and attaches the pages to the token's user.
+4. The desktop page polls `/pair/<token>/status` every couple of seconds and redirects to the new letter's details page when it is done.
+
+Notes:
+
+- The phone must be able to reach the server. `localhost` will not work: in development use `flask run --host 0.0.0.0` on the same wifi (or a tunnel).
+- HTTPS is not needed for `capture` on a file input, only for the live-camera `getUserMedia` API, which this does not use.
+- Tokens expire, can only upload for one user, and are locked once the desktop finishes.
+- Uses the same file type and size limits as the normal upload.
+- Adds one dependency for the QR code (the Python `qrcode` package, or a small JS library).
+
+### v2.0: Claude drafts
+
+- [ ] "Generate draft" button for each page
+- [ ] Keep original spelling and line breaks
+- [ ] Mark unreadable words `[illegible]` and uncertain ones `[word?]`
+- [ ] Never overwrite reviewed text
+- [ ] Show a clear message if the call fails
+- [ ] Compare Haiku and Sonnet on five sample pages against manual transcriptions
+
+**Done when:** a draft appears for review and there are error results for both models.
+
+### v2.1: Stretch
+
+- [ ] Timeline view
+- [ ] Semantic search
+
+
+
+## Data
+
+
+| Table       | Holds                                          | Added in |
+| ----------- | ---------------------------------------------- | -------- |
+| Users       | Username, password hash                        | v1.0     |
+| Letters     | Owner, date, sender, recipient, status         | v1.0     |
+| Pages       | Letter, page number, image file, transcription | v1.0     |
+| Tags        | Letter and tag name (one row per tag per letter) | v1.1   |
+
+Tags use one table with a one-to-many link: each row belongs to a single letter, and deleting a letter deletes its tags. This is simpler than separate tag and letter-tag tables. It has no tag types (person, place, topic), and renaming a tag means updating every row that uses it. Tag matching is case-sensitive.
+
+
+
+
+## Rules
+
+- Users see and change only their own letters and images.
+- Uploads are limited by file type and size.
+- Letter dates can be partial or unknown.
+- Passwords are stored only as hashes.
+- The API key stays in a server environment variable, never in JavaScript or GitHub.
+

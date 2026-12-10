@@ -1,0 +1,24 @@
+# Tasks: Phone upload via QR code
+
+- [x] T1: Editable sender, recipient, date on details page
+  - Acceptance: inputs in the /submit form; /submit saves them only when sent; searchable; others' letters still 404/blocked
+  - Verify: tests/test_details_metadata.py + full suite
+  - Files: templates/details.html, app.py, tests/test_details_metadata.py
+- [x] T2: Shared upload helper
+  - Acceptance: upload() uses create_letter_from_uploads; tests/test_upload.py passes unchanged
+  - Verify: full suite
+  - Files: app.py
+- [x] T3: Pairing core
+  - Acceptance: Pairing model; create/claim/release/finish/status; hash only stored; atomic claim; expiry; cleanup of rows older than a day
+  - Verify: tests/test_pairing.py (core cases)
+  - Files: models.py, pairing.py, requirements.txt, tests/test_pairing.py
+- [x] T4: Routes and phone templates
+  - Acceptance: /pair, /m/<token> GET+POST, /pair/<token>/status per spec; headers; identical expired page; 413 on phone route
+  - Verify: tests/test_pairing.py (route cases)
+  - Files: app.py, templates/phone_upload.html, templates/phone_message.html
+- [x] T5: Desktop UI
+  - Acceptance: button, QR panel, URL as text, localhost note, polling, redirect, expiry state
+  - Verify: browser check with devtools; full suite
+  - Files: templates/upload.html, static/pair.js
+- [ ] T6: Real-device check (user) and README
+  - Verify: manual, two devices on same Wi-Fi

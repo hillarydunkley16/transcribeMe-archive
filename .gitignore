@@ -1,0 +1,13 @@
+# Real data and secrets
+.env
+instance/
+*.db
+uploads/
+flask_session/
+
+# Tooling
+.venv/
+__pycache__/
+.pytest_cache/
+.cursor/
+.DS_Store
