@@ -94,8 +94,8 @@ def call_claude(request):
     return client.messages.create(**request)
 
 
-def draft_page(file_path, model):
-    """Return Claude's transcription of the page file, or raise DraftError."""
+def draft_with_usage(file_path, model):
+    """Return (transcription, token usage) for the page file, or raise DraftError."""
     if not is_configured():
         raise DraftError(NOT_CONFIGURED_MESSAGE, 503)
     request = build_request(file_path, model)
@@ -113,4 +113,11 @@ def draft_page(file_path, model):
     text = "".join(block.text for block in message.content if block.type == "text").strip()
     if message.stop_reason == "refusal" or not text:
         raise DraftError(UNREADABLE_MESSAGE, 502)
-    return text
+    usage = getattr(message, "usage", None)
+    return text, {"input_tokens": getattr(usage, "input_tokens", None),
+                  "output_tokens": getattr(usage, "output_tokens", None)}
+
+
+def draft_page(file_path, model):
+    """Return Claude's transcription of the page file, or raise DraftError."""
+    return draft_with_usage(file_path, model)[0]

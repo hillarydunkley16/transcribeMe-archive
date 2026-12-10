@@ -17,7 +17,7 @@
   - Acceptance: put `ANTHROPIC_API_KEY` in `.env`; draft one sample page with each model; text appears, survives reload, is searchable; reviewed letter blocked in the UI
   - Verify: manual
 - [ ] Checkpoint: feature works end to end
-- [ ] T5: Comparison script
+- [x] T5: Comparison script
   - Acceptance: `scripts/compare_models.py` takes `--models`, reads `eval/pages` and `eval/truth`, computes CER and WER (stdlib edit distance), counts markers, time and tokens, writes `eval/RESULTS.md`; reuses `drafting` prompt and request code so the comparison tests what the app does
   - Verify: unit tests for CER/WER on known strings; dry run against a fake client
   - Files: scripts/compare_models.py, tests/test_compare.py
