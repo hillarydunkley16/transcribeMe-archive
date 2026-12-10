@@ -9,7 +9,7 @@
   - Verify: T1 tests pass; drafting tests for request shape, errors, oversize, model config; full suite
   - Files: drafting.py, app.py, requirements.txt, tests/test_draft.py
 - [x] Checkpoint: server (suite green, real transcribe.db and uploads untouched)
-- [ ] T3: Button, draft note, hide when no key
+- [x] T3: Button, draft note, hide when no key
   - Acceptance: `details()` passes `drafting_enabled`; no key means no button and no `draft.js`; button per page, disabled with a reason on reviewed letters; "Drafting..." state; fills the box; note shown and cleared on first edit; error text shown next to the button; autosave "Saving..." still works; no text overwritten if the user typed meanwhile
   - Verify: template tests (button present or absent); browser check with devtools using the fake or a real key; `grep -ri anthropic static templates` finds no key
   - Files: templates/details.html, static/draft.js, app.py, tests/test_draft.py

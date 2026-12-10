@@ -194,3 +194,70 @@ def test_a_claude_failure_shows_its_message_and_leaves_the_page_alone(client, mo
     assert response.status_code == 503
     assert response.get_json() == {"error": "Claude is busy right now. Try again in a minute."}
     assert page_text(models, page_id) == ""
+
+
+# --- the details page ---
+
+def details_body(client, letter_id):
+    response = client.get("/details", query_string={"id": letter_id})
+    assert response.status_code == 200
+    return response.get_data(as_text=True)
+
+
+def test_details_page_has_a_generate_draft_button_for_every_page_when_a_key_is_set(client, models, drafter):
+    login(client, "alice")
+    letter_id = make_letter(models, "alice", pages=["", ""])
+
+    body = details_body(client, letter_id)
+
+    assert body.count("Generate draft") == 2
+    for page_id in page_ids(models, letter_id):
+        assert f'data-page="{page_id}"' in body
+    assert "draft.js" in body
+
+
+def test_details_page_has_no_button_and_no_script_without_a_key(client, models, drafter, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    login(client, "alice")
+    letter_id = make_letter(models, "alice", "")
+
+    body = details_body(client, letter_id)
+
+    assert "Generate draft" not in body
+    assert "draft.js" not in body
+
+
+def test_a_blank_key_hides_the_button_too(client, models, drafter, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "  ")
+    login(client, "alice")
+    letter_id = make_letter(models, "alice", "")
+    assert "Generate draft" not in details_body(client, letter_id)
+
+
+def test_button_is_disabled_with_a_reason_on_a_reviewed_letter(client, models, drafter):
+    login(client, "alice")
+    letter_id = make_letter(models, "alice", "")
+    set_status(models, letter_id, "reviewed")
+
+    body = details_body(client, letter_id)
+
+    assert "Generate draft" in body
+    assert "disabled" in body
+    assert drafting_reviewed_reason() in body
+
+
+def test_button_is_enabled_on_a_draft_letter(client, models, drafter):
+    login(client, "alice")
+    letter_id = make_letter(models, "alice", "")
+    assert 'data-draft-button disabled' not in details_body(client, letter_id)
+
+
+def test_the_api_key_never_appears_in_the_page(client, models, drafter):
+    login(client, "alice")
+    letter_id = make_letter(models, "alice", "")
+    assert "test-key-not-real" not in details_body(client, letter_id)
+
+
+def drafting_reviewed_reason():
+    import drafting
+    return drafting.REVIEWED_MESSAGE

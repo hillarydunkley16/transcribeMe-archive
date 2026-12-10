@@ -8,6 +8,7 @@
 <script src="{{ url_for('static', filename='autosave.js') }}" defer></script>   
 <script src="{{ url_for('static', filename='magnify.js') }}" defer></script> 
 <script src = "{{url_for('static', filename = 'tags.js')}}" defer></script>
+{% if drafting_enabled %}<script src="{{ url_for('static', filename='draft.js') }}" defer></script>{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='index.css') }}">
 
 {% if pages%}
@@ -58,6 +59,14 @@
             {% endif %}
             <textarea class="float-right form-control form-control-lg" placeholder = "Transcription text here..." name = "{{page.id}}">{{ page.transcription or "" }}</textarea>
             <p></p>
+            {% if drafting_enabled %}
+            <div class="draft-tools mb-2" data-page="{{ page.id }}">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-draft-button
+                    {% if letter.status == "reviewed" %}disabled title="{{ reviewed_message }}"{% endif %}>Generate draft</button>
+                <span class="draft-message" data-draft-message role="status" aria-live="polite">{% if letter.status == "reviewed" %}{{ reviewed_message }}{% endif %}</span>
+                <p class="draft-note text-muted small mb-0" data-draft-note hidden>Draft from Claude, please check.</p>
+            </div>
+            {% endif %}
         </div>
         </div>
     </div>

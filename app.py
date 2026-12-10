@@ -161,7 +161,8 @@ def details():
     query = request.args.get("q", "").strip()
     # With a search, each page gets a read-only preview of its transcription with the matches highlighted
     previews = {page.id: search.highlight_terms(page.transcription, query) for page in letter.pages} if query else {}
-    return render_template("details.html", letter = letter, pages = letter.pages, query = query, previews = previews)
+    return render_template("details.html", letter = letter, pages = letter.pages, query = query, previews = previews,
+                           drafting_enabled = drafting.is_configured(), reviewed_message = drafting.REVIEWED_MESSAGE)
     
     
 @app.route("/upload", methods=["GET", "POST"])
