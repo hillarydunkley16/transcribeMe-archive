@@ -457,7 +457,7 @@ Sans, always a text label. Never a fill, never red.
 - Hover, focus, pressed: n/a, a status line is not interactive.
 
 ### Inline confirm (`.confirm`): Remove / Keep, Turn off / Keep, Delete / Keep
-One pattern, no modal and no browser dialog. The trigger (text button) is replaced in place by: a question (`.confirm__q`, `--text`), then `Yes, <verb>` (secondary) and `Keep` (primary). Focus goes to Keep; Escape or Keep restores the trigger and its focus; the action button runs the action. Wording is placeholder; the pattern is fixed (`Yes, delete`, `Yes, remove`, `Yes, turn off`). Never red: the safe action is the filled one.
+One pattern, no modal and no browser dialog. The trigger (text button) is replaced in place by: a question (`.confirm__q`, `--text`), then `Yes, <verb>` (secondary) and `Keep` (primary). Focus goes to Keep; Escape or Keep restores the trigger and its focus; the action button runs the action. Wording is final (Phase 6, see JOURNEY.md); the pattern is fixed (`Yes, delete`, `Yes, remove`, `Yes, turn off`). Never red: the safe action is the filled one.
 | State | Spec |
 |---|---|
 | trigger | text button, link color |
@@ -476,7 +476,7 @@ Link in a read-only field (field states), `Copy link` (secondary), `Share` (seco
 | creating | button disabled "Creating" |
 | shared | field, Copy link, Share, date, Turn off link |
 | copied | button text becomes "Copied" for about 3s, role=status |
-| copy failed | field selected; line "Copy it by hand" (placeholder) |
+| copy failed | field selected; line "Couldn't copy automatically. The link is selected, so you can copy it by hand." |
 | turn off confirm | inline confirm |
 | turned off | "The link is turned off." plus primary `Create a new link` |
 | error | `.msg--error` above the buttons |

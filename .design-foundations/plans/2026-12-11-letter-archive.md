@@ -6,7 +6,7 @@
 **Research doc:** .design-foundations/research/2026-12-10-letter-archive.md (confirmed 2026-12-11)
 **Status:** in-progress
 **Started:** 2026-12-11
-**Current Phase:** 6
+**Current Phase:** verify
 **Workspace:** worktree .claude/worktrees/letter-archive on feature/letter-archive
 
 ## Context
@@ -257,3 +257,10 @@ Summary: DESIGN.md now has type scale, palette and flag style appended below the
 - [x] Committed
 Commit: see git log
 Summary: DESIGN.md now has token tiers and component specs below the locked DNA (pair layout at 48rem, wide layout with 11rem margin track at 72rem, flags clear by editing or "Mark checked", one "Yes, <verb>" + Keep confirm pattern, no red outside flags); 67 contrast pairs pass; DNA byte-identical. Carried to Phase 6: JOURNEY screens 1 and 11 still say "Delete / Keep" and "Turn off / Keep" and must align to "Yes, <verb>" / Keep; check the scan frame plus split hairline at 1200px for a double rule; fonts still unverified on Literata/Source Sans 3.
+
+### Phase 6: Words (Gate: Standard)
+- [x] BUILD: Discovery + design + production complete (final copy for screens 9-12, confirm wording aligned on screens 1 and 11, deceptive-patterns table)
+- [x] REVIEW: PASS (4 Major cross-file inconsistencies fixed by the orchestrator after review: placeholder wording in DESIGN.md, Keep as primary, copy-failed line)
+- [x] Committed
+Commit: see git log
+Summary: JOURNEY.md specs 9-12 carry final copy for every state; confirms are "Yes, <verb>" plus filled Keep; the bad-link page is identical for unknown and turned-off links.
