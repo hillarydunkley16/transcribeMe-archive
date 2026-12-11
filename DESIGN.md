@@ -1,0 +1,136 @@
+# Design: Kept Margins
+**Date:** 2026-12-11 · **Status:** locked (user-confirmed 2026-12-11)
+**Archetype:** Sage, with Caregiver warmth in one dimension (the ground and the notes) · **Register:** calm structure · expressive at: the letter page, the notes section (both low amplitude)
+**Grounding:** a 19th-century letter-book's ruled pages with marginal folios + an Ordnance Survey map frame's legend titles
+**DNA:** Editorial Minimalism + interface type voice from Swiss / International (the sans role: one family, strict scale, flush-left) · **Dominant axis:** composition
+**Composition:** Marginalia (dealer hand 5 of 5: family editorial-minimalism, discipline marginalia, variance 5, seed `letter-archive|2026-12-11|0|pin:chroma=muted,family=editorial-minimalism`, ledger `.design-foundations/used-dna.json`)
+**Pins:** family = editorial-minimalism and chroma = muted (from the user's confirmed choices and taste pins). Dealt hue blue 257.6 (muted) is a Phase 4 input, not a value.
+
+Constraints:
+- Muted palette. The only exception is the red uncertain-word flag; no other saturated or bright accents.
+- Calm layout with generous space and a clear hierarchy.
+
+> Phase 4 appends type and color below the DNA. Phase 5 appends token tiers and components. Once this file is locked, nothing above the line `<!-- END OF DNA -->` changes without the user editing it first.
+
+## Direction
+A restrained, old, well-kept book. The letters are the subject, and the interface reads like the ruled apparatus of a letter-book: page folios, quiet section titles on a hairline, generous margins. It serves one owner who captures and corrects transcriptions, and relatives who arrive from a link to read and leave a note. The collision fits because a letter-book is the real object this archive replaces, and a map frame's legend gives each section a calm title without a box around it. It is not a scrapbook: no stamps, tape, torn edges, paper textures or handwriting fonts.
+
+## Signature move
+**Legend headings.** Each section heading sits on a full-width 1px hairline, and the rule breaks around the heading text like a legend on a map frame. The rule starts with a short stub on the left (`--space-5`), then a gap (`--space-3`), the heading text, another gap (`--space-3`), and the rule runs on to the right edge. Flush-left, never centered. Used for section-level headings only: each page of a letter ("Page 2 of 5"), "Notes", and the main heading of each owner screen's sections (library, details sections, upload review, share link). Not used on the capture screen (7, 8), on form labels, or more than once per section. The paper ground shows through the gap. There is no background box and no fill.
+
+## Expressive moments
+- **The letter page (screens 2 and 9).** The dial goes up slightly: the scan sits beside the transcription in serif reading type, with the legend heading as folio and the widest margins in the app. Nothing animates.
+- **The notes section (screen 10).** Notes read like pencil notes in a margin: muted italic serif, name and date beneath in small sans, a 1px hairline on the left in the rule color, and nothing else (no card, fill, radius or color).
+- Everything else holds the structure register: library, forms, login, register, apology, share controls, bad-link page, and the whole capture flow.
+
+## Composition (Marginalia)
+- **Two tracks on wide screens.** A primary column (the reading content) and a narrow active margin. The margin is working space: it holds short apparatus such as a page's autosave status, a page's flag count (owner only), "Open page larger", dates and the "Shared" marker. It never holds notes (they come after the last page, by the user's decision), primary actions or anything a relative needs in order to understand the page.
+- **On letter pages,** each page is one row: the scan and the transcription side by side (the kept layout), with the margin beside them on wide screens. A 1px hairline separates scan from text.
+- **Below the wide breakpoint,** the margin track folds away: its items move inline as a small sans line above the block they describe. Nothing is removed, only moved (JOURNEY Conventions). On phone everything is one column.
+- **Asymmetric and flush-left.** Reading text is left-aligned. Nothing is centered except the capture screen's narrow column on laptop (JOURNEY screen 7).
+- **No cards.** Grouping comes from space and hairlines. Nothing sits inside a box with a border, shadow and radius, and nothing is nested.
+- **Scans of varying paper tone.** A scan is shown as-is, never tinted, filtered, duotoned or blended. It sits flat on the ground inside a 1px hairline frame with radius 0 and no shadow, so a bright white scan and a dark brown scan both read as an object placed on the page. The frame belongs to the scan; the text column has none.
+- **The capture screen (7, 8)** uses the same ground, ink, spacing and radius tokens with nothing else: one sans column, no legend headings, no margin track, no decorative rules, actions at the end of the content within thumb reach.
+
+## Type roles (names and scale in Phase 4)
+- **Serif (book voice):** letter transcriptions, letter and section headings, note text. The serif carries the heirloom feel and appears only where reading happens.
+- **Sans (interface voice):** navigation, buttons, form labels and inputs, status lines, margin apparatus, note attribution, table headers and cells in the library, and every word on the capture screen. One quiet family, a strict scale, flush-left.
+- Rule: a word is serif if it belongs to a letter or names a section of one; otherwise it is sans. There is no third family and no monospace.
+
+## Surface
+- One flat, slightly warm cream ground for every screen, including the bare shared layout and the capture screen, with no texture, grain, gradient, paper image or vignette.
+- Ink text, near-black and slightly warm, never pure black on pure white.
+- One muted accent (from the dealt blue-black ink seed) for links and the primary action. Phase 4 sets the values; the accent stays muted.
+- No shadows, glows, blur or translucency. Depth comes only from rules and space.
+
+## The reserved red
+**Rule: the flag red marks uncertain words in a transcription, and nothing else.**
+- Every flagged word carries the red **and** a wavy underline, so the flag reads without color. The underline is the cue; the red reinforces it.
+- It applies the same way for the owner (screen 2) and relatives (screen 9), and at any density, from one flag to dozens. There is no banner, badge or summary in red.
+- Permitted exception: the one-line key on the shared view (screen 9) may show the flag treatment on its sample word, because the sample *is* an uncertain-word flag.
+- **Never red:** buttons, links, focus rings, errors and error rules, Delete, Remove, Turn off, confirmation prompts, the flag count, the "Next uncertain word" button, search highlights, status lines, the "Shared" marker, icons, the brand, hover or selected states, borders, and backgrounds.
+- Destructive actions stay muted and go through the inline confirm (Remove / Keep, Turn off / Keep, Delete / Keep), with Keep focused. Errors use a plain text label and the 2px firm rule in ink.
+- The red must stay distinct from brick, rust and terracotta, and no other saturated or bright hue may appear anywhere (Constraints). Phase 4 sets its value and checks it at 4.5:1 on the cream.
+
+## Space, shape, rules
+
+```css
+:root {
+  /* Spacing: 2:3 progression from 1rem (the book-page ratio).
+     Tight steps (1-3) inside a group, large steps (6-8) between groups. */
+  --space-1: 0.25rem;   /*  4px  hairline gaps, icon-to-label */
+  --space-2: 0.5rem;    /*  8px  label to field, name to date */
+  --space-3: 0.75rem;   /* 12px  legend gap, inline control gaps */
+  --space-4: 1rem;      /* 16px  base: paragraph gap, field to field */
+  --space-5: 1.5rem;    /* 24px  legend stub, block padding */
+  --space-6: 2.25rem;   /* 36px  between groups inside a section */
+  --space-7: 3.375rem;  /* 54px  between sections, between letter pages */
+  --space-8: 5rem;      /* 80px  page top and bottom margins on wide screens */
+
+  /* Radius: book corners are square. */
+  --radius-none: 0;      /* pages, scans, notes, sections, rules, tables */
+  --radius-control: 2px; /* inputs, buttons, the focus ring; nothing else */
+
+  /* Rules: solid only. Color comes from the Phase 4 rule token. */
+  --rule-style: solid;
+  --rule-hair: 1px;      /* legends, scan frame, scan/text split, table rows, note margin line */
+  --rule-firm: 2px;      /* error state and focus ring only */
+  --focus-offset: 2px;
+}
+```
+
+- No shadow tokens exist, on purpose. If a component seems to need one, it needs a rule or more space.
+- The 720px / 768px breakpoint difference in JOURNEY.md is settled in Phase 5, along with the width of the margin track and the wide breakpoint at which it appears.
+
+## Motion
+- State changes only: hover and pressed tints, focus, the "Saving... / Saved" status, the inline confirm swap. Opacity or color only, 150ms, ease-out.
+- Nothing enters, slides, scales or reveals on scroll, and there is no bounce or ambient motion.
+- `prefers-reduced-motion: reduce` removes every transition.
+
+## Never (this DNA's tells at risk)
+- No terracotta, brick, rust or amber accent: that would complete the cream+serif+terracotta cluster.
+- No second accent hue, and no red outside the reserved-red rule.
+- No cards, nested boxes or shadows. Notes are not boxes with a thick colored left border: their rule is a 1px hairline in the rule color, with no fill and no radius.
+- No paper texture, stamps, tape, torn edges, script or handwriting fonts (scrapbook).
+- No centered reading text and no centered legend headings.
+- No uppercase letter-spaced eyebrow labels above headings.
+- No monospace, not even for dates or tokens.
+- No zero-padded decorative section numbers. "Page 2 of 5" is a real folio, not decoration.
+- No dark mode by default.
+
+## AI-tells check (DW-3.3)
+Checked against `references/visual/ai-tells.md` (Last reviewed 2026-07): the detection checklist, the checkable signatures and the Fable 5 fingerprint. Result: **no hits.**
+
+| Tell | Status | Why |
+|------|--------|-----|
+| Inter / Roboto / Open Sans / system-ui primary; Space Grotesk | Clear | No font named in this phase. Phase 4 must keep this row clear. |
+| Monospace as technical shorthand | Clear | Monospace is banned (Never). |
+| Icon tile above every heading | Clear | Headings are legend headings on a rule. There are no icons. |
+| All text centered / no asymmetry | Clear | Flush-left, two-track asymmetric composition. |
+| Cyan or teal on dark; neon on dark; dark-default glow | Clear | The ground is light cream, the accent seed is a muted blue-black, and nothing glows. |
+| Purple-to-blue gradient; purple-indigo-violet triplet | Clear | The palette has no gradients and no purple. |
+| Gray text on colored backgrounds | Clear | One cream ground. Ink is tinted to it (Phase 4). |
+| Pure #000 / #fff throughout | Clear | Warm near-black ink on cream (Surface). |
+| Gradient text | Clear | No gradients. |
+| Everything in cards; nested cards (Fable 5 top tell) | Clear | No cards. Grouping by space and hairlines. |
+| Identical icon + heading + text card grid | Clear | No card grid exists in any page spec. |
+| Big-number metric hero | Clear | None. The flag count is a plain sans line. |
+| Same spacing everywhere | Clear | 2:3 progression, tight within groups, large between. |
+| Glassmorphism, blur, glow borders | Clear | No translucency or blur. |
+| Rounded box with a thick colored border on one side | Clear | The note rule is a 1px hairline in the rule color, with no box, fill or radius. |
+| Decorative sparklines | Clear | No charts (data-viz stage dropped). |
+| Identical drop shadows; uniform 0.1-opacity shadow | Clear | No shadows at all. |
+| Bounce or elastic easing; everything fades in from below; hover on everything | Clear | State-only motion, no entrances. Hover only on controls. |
+| Unmodified Tailwind / shadcn tokens | Clear | Radius 0 / 2px (not 0.5rem). Spacing 2:3 progression (not 4px-linear). There is no shadow scale. |
+| Cream + serif + terracotta cluster | Clear | Cream and serif are present, but there is no terracotta or warm accent. The accent seed is a cool blue-black ink, and the only saturated color is the semantic flag red, kept distinct from brick and rust. |
+| Dark + acid-green or vermilion cluster | Clear | Light ground. The red is not an accent or brand color. |
+| Copy tells (em-dash overuse, buzzwords, aphoristic cadence, "X theater", decorative numbering, generic hero template) | Clear | Checked on this file with `detect.mjs`. There is no hero or marketing copy in any page spec. |
+| Hero eyebrow chip | Clear | No eyebrow labels (Never). |
+| No stated direction ("clean and modern") | Clear | Direction: "restrained old letter-book". Signature: legend headings. |
+
+## Open questions
+- Breakpoints: 720px vs 768px, and the wide breakpoint for the margin track (Phase 5).
+- How a flag clears once the owner confirms a word (Phase 5 component spec).
+- Flags depend on per-word confidence data the app does not store yet (build dependency, not design).
+
+<!-- END OF DNA -->

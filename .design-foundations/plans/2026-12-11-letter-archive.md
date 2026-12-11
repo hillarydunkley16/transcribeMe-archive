@@ -6,7 +6,7 @@
 **Research doc:** .design-foundations/research/2026-12-10-letter-archive.md (confirmed 2026-12-11)
 **Status:** in-progress
 **Started:** 2026-12-11
-**Current Phase:** 3
+**Current Phase:** 4
 **Workspace:** worktree .claude/worktrees/letter-archive on feature/letter-archive
 
 ## Context
@@ -235,3 +235,11 @@ Summary: JOURNEY.md now has Job, Journey and IA sections covering 8 existing scr
 - [x] Committed
 Commit: see git log
 Summary: JOURNEY.md now has Flows F1-F4 and Page specs for all 12 screens plus the layout wrapper; one rule covers every request on a turned-off or unknown link. Carried to later phases as notes: set one laptop breakpoint (720px vs 768px appear), flag-clearing behavior is undecided, the owner editor needs inline flags or a "Words to check" fallback, flags depend on per-word confidence the app does not store, confirm-label wording ("Turn off / Keep" vs "Yes, turn off") needs one form, note text is 15px with 13px attribution.
+
+### Phase 3: Design DNA and lock (Gate: Full)
+- [x] BUILD: Discovery + design + production complete (dealer family editorial-minimalism, muted chroma; hand 5 "Kept Margins")
+- [x] REVIEW: PASS (DW-3.1 to DW-3.3; Minor notes: scans in white and brown not yet shown on pixels; AI-tells table names fonts and hex as labels)
+- [x] User confirmed the lock (2026-12-11)
+- [x] Committed
+Commit: see git log
+Summary: DESIGN.md is locked with the "Kept Margins" DNA (14 spacing, radius and rule tokens, reserved-red rule with wavy-underline cue, serif/sans role split, flat cream ground); nothing above the END OF DNA marker changes in later phases. Carried: Phase 4 keeps the rule color legible against both white and brown scans, keeps red distinct from brick and rust, avoids Inter/Roboto/Open Sans/system-ui/Space Grotesk; Phase 5 settles 720px vs 768px, the margin-track width and how a flag clears.

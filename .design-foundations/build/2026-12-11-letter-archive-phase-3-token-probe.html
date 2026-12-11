@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Phase 3 token probe</title>
+<style>
+:root {
+  /* Spacing: 2:3 progression from 1rem (the book-page ratio).
+     Tight steps (1-3) inside a group, large steps (6-8) between groups. */
+  --space-1: 0.25rem;   /*  4px  hairline gaps, icon-to-label */
+  --space-2: 0.5rem;    /*  8px  label to field, name to date */
+  --space-3: 0.75rem;   /* 12px  legend gap, inline control gaps */
+  --space-4: 1rem;      /* 16px  base: paragraph gap, field to field */
+  --space-5: 1.5rem;    /* 24px  legend stub, block padding */
+  --space-6: 2.25rem;   /* 36px  between groups inside a section */
+  --space-7: 3.375rem;  /* 54px  between sections, between letter pages */
+  --space-8: 5rem;      /* 80px  page top and bottom margins on wide screens */
+
+  /* Radius: book corners are square. */
+  --radius-none: 0;      /* pages, scans, notes, sections, rules, tables */
+  --radius-control: 2px; /* inputs, buttons, the focus ring; nothing else */
+
+  /* Rules: solid only. Color comes from the Phase 4 rule token. */
+  --rule-style: solid;
+  --rule-hair: 1px;      /* legends, scan frame, scan/text split, table rows, note margin line */
+  --rule-firm: 2px;      /* error state and focus ring only */
+  --focus-offset: 2px;
+}
+/* Greyscale wireframe placeholders only: palette and fonts arrive in Phase 4. */
+body { margin: 0; padding: var(--space-8) var(--space-5); background: Canvas; color: CanvasText; line-height: 1.55; }
+.legend { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-7) 0 var(--space-5); font-size: 1.25rem; font-weight: normal; }
+.legend::before { content: ""; flex: 0 0 var(--space-5); border-top: var(--rule-hair) var(--rule-style) GrayText; }
+.legend::after { content: ""; flex: 1; border-top: var(--rule-hair) var(--rule-style) GrayText; }
+.page { display: grid; grid-template-columns: 9rem 1fr 1fr; gap: var(--space-6); }
+.margin { font-size: 0.8125rem; display: grid; gap: var(--space-2); align-content: start; }
+.scan { aspect-ratio: 3 / 4; border: var(--rule-hair) var(--rule-style) GrayText; border-radius: var(--radius-none); }
+.text { border-left: var(--rule-hair) var(--rule-style) GrayText; padding-left: var(--space-5); }
+.text p { margin: 0 0 var(--space-4); }
+.flag { text-decoration: underline wavy; text-underline-offset: 3px; }
+.note { border-left: var(--rule-hair) var(--rule-style) GrayText; padding-left: var(--space-4); margin: 0 0 var(--space-6); font-style: italic; }
+.note small { display: block; margin-top: var(--space-2); font-style: normal; }
+button, input { border-radius: var(--radius-control); padding: var(--space-3) var(--space-4); border: var(--rule-hair) var(--rule-style) GrayText; font: inherit; }
+button:focus-visible, input:focus-visible { outline: var(--rule-firm) var(--rule-style) CanvasText; outline-offset: var(--focus-offset); }
+.capture { max-width: 24rem; display: grid; gap: var(--space-4); margin-top: var(--space-7); }
+</style></head>
+<body>
+<h1>Letter to Ada, 1912</h1>
+<h2 class="legend">Page 2 of 5</h2>
+<div class="page">
+  <aside class="margin"><span>Saved</span><span>3 uncertain words</span><a href="#">Open page larger</a></aside>
+  <div class="scan" role="img" aria-label="Scan placeholder"></div>
+  <div class="text"><p>My dear Ada, the weather at <span class="flag">Haverford</span> has turned and we expect the first frost by Sunday.</p><p>Give my love to <span class="flag">Margaret</span> and the children.</p></div>
+</div>
+<h2 class="legend">Notes</h2>
+<p class="note">That is Aunt Marge, not Margaret.<small>Ruth, 3 March</small></p>
+<form><label>Add a note <input name="note"></label> <button>Add note</button></form>
+<section class="capture" aria-label="Capture screen variant: no legend, no margin, no rules"><p>2 photos ready</p><button>Send</button></section>
+</body></html>
