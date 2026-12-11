@@ -19,20 +19,20 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Verify: `.venv/bin/python -m pytest tests/test_search.py` passes. Tests that dropped `letters_fts` are rewritten to test the same behavior against the new column.
   - Files: `search.py`, `models.py`, `tests/test_search.py`, `tests/conftest.py`
 
-- [ ] T4: Fix the remaining SQLite-only SQL (the index query is done in T3; `/draft` trim and `pairing.py` already pass on Postgres, so this is now a confirmation pass plus a run on Neon)
+- [x] T4: Fix the remaining SQLite-only SQL (the index query is done in T3; `/draft` trim and `pairing.py` already pass on Postgres, so this was a confirmation pass plus a run on Neon: 184 passed on the Neon test branch in 8m45s and on local Postgres in 30 s. Added `tests/test_index_page.py`, which fails if the page order in the home page's `string_agg` is removed)
   - Acceptance: the index-page query uses `string_agg` with the page-number order preserved. `/draft`'s "is the page still blank" check works on Postgres (`btrim` or a Python-side check). `pairing.py` statements run unchanged on Postgres (rowcount, timestamps).
   - Verify: `.venv/bin/python -m pytest` passes in full against Postgres.
   - Files: `app.py`, `pairing.py`, `tests/test_pairing.py`
 
 ### Checkpoint A: Postgres
-- [ ] Full suite green against Postgres, no SQLite left in `app.py`, `search.py`, `pairing.py` or `conftest.py`
-- [ ] `grep -rn "sqlite\|fts5\|GROUP_CONCAT" *.py tests` finds nothing unexpected
+- [x] Full suite green against Postgres, no SQLite left in `app.py`, `search.py`, `pairing.py` or `conftest.py`
+- [x] `grep -rn "sqlite\|fts5\|GROUP_CONCAT" *.py tests` finds nothing unexpected (one hit: the test that refuses a sqlite URL)
 - [ ] Review with human before proceeding
 
 ## Phase 2: Serverless-ready app
 
 - [ ] T5: Create the schema with a script, not at import
-  - Acceptance: `scripts/init_db.py` creates tables and the GIN index on an empty database and is safe to run twice. `app.py` no longer calls `create_all()` or index setup at import. Tests build the schema through the same function.
+  - Acceptance: `scripts/init_db.py` creates tables and the GIN index on an empty database and is safe to run twice. It also brings an existing database up to date: if `letters` exists without `search_text` / `search_vector` / the GIN index (as the Neon `production` branch does, see the T3 notes), it adds them. `create_all` never alters existing tables. `app.py` no longer calls `create_all()` or index setup at import. Tests build the schema through the same function.
   - Verify: run the script twice against an empty Neon branch (no error, tables present). Full suite still green.
   - Files: `scripts/init_db.py`, `app.py`, `search.py`, `tests/conftest.py`
 
