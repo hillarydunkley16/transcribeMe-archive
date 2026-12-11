@@ -21,7 +21,7 @@
   - Acceptance: `scripts/compare_models.py` takes `--models`, reads `eval/pages` and `eval/truth`, computes CER and WER (stdlib edit distance), counts markers, time and tokens, writes `eval/RESULTS.md`; reuses `drafting` prompt and request code so the comparison tests what the app does
   - Verify: unit tests for CER/WER on known strings; dry run against a fake client
   - Files: scripts/compare_models.py, tests/test_compare.py
-- [ ] T6: Run the comparison (needs the five sample pages from the user)
+- [x] T6: Run the comparison (needs the five sample pages from the user)
   - Acceptance: `eval/RESULTS.md` has rows for both Haiku and Sonnet, winner named
   - Verify: file exists with both models and five pages each
   - Files: eval/pages/*, eval/truth/*, eval/RESULTS.md
