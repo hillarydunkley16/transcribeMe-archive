@@ -1,0 +1,32 @@
+# Tasks: Claude drafts (v2.0)
+
+- [x] T1: Test harness and failing route tests
+  - Acceptance: `tests/test_draft.py` with a fake for `drafting.call_claude`; cases for 200 fill, reviewed 409, non-empty 409, other user 404, bad id 400, not logged in, no key 503, race 409; blocked cases assert the fake was never called
+  - Verify: tests run and fail only because `/draft` doesn't exist yet; existing tests still pass
+  - Files: tests/test_draft.py, tests/conftest.py (fixture only if needed)
+- [x] T2: `drafting.py` and `/draft` route
+  - Acceptance: install and pin `anthropic`; request has model, base64 image or PDF document block, system prompt from the spec; `DraftError` messages from the failure table; 5 MB check; `CLAUDE_DRAFT_MODEL` with Sonnet default; conditional UPDATE then reindex then commit; no key or stack trace in any response
+  - Verify: T1 tests pass; drafting tests for request shape, errors, oversize, model config; full suite
+  - Files: drafting.py, app.py, requirements.txt, tests/test_draft.py
+- [x] Checkpoint: server (suite green, real transcribe.db and uploads untouched)
+- [x] T3: Button, draft note, hide when no key
+  - Acceptance: `details()` passes `drafting_enabled`; no key means no button and no `draft.js`; button per page, disabled with a reason on reviewed letters; "Drafting..." state; fills the box; note shown and cleared on first edit; error text shown next to the button; autosave "Saving..." still works; no text overwritten if the user typed meanwhile
+  - Verify: template tests (button present or absent); browser check with devtools using the fake or a real key; `grep -ri anthropic static templates` finds no key
+  - Files: templates/details.html, static/draft.js, app.py, tests/test_draft.py
+- [x] T4: Real-key manual check (user)
+  - Acceptance: put `ANTHROPIC_API_KEY` in `.env`; draft one sample page with each model; text appears, survives reload, is searchable; reviewed letter blocked in the UI
+  - Verify: manual
+- [x] Checkpoint: feature works end to end
+- [x] T5: Comparison script
+  - Acceptance: `scripts/compare_models.py` takes `--models`, reads `eval/pages` and `eval/truth`, computes CER and WER (stdlib edit distance), counts markers, time and tokens, writes `eval/RESULTS.md`; reuses `drafting` prompt and request code so the comparison tests what the app does
+  - Verify: unit tests for CER/WER on known strings; dry run against a fake client
+  - Files: scripts/compare_models.py, tests/test_compare.py
+- [x] T6: Run the comparison (needs the five sample pages from the user)
+  - Acceptance: `eval/RESULTS.md` has rows for both Haiku and Sonnet, winner named
+  - Verify: file exists with both models and five pages each
+  - Files: eval/pages/*, eval/truth/*, eval/RESULTS.md
+- [x] T7: README and defaults
+  - Acceptance: v2.0 checklist ticked, setup note for `ANTHROPIC_API_KEY` and `CLAUDE_DRAFT_MODEL`, default model set to the winner, `.env.example` added without a real key
+  - Verify: full suite; read-through
+  - Files: README.md, .env.example
+- [x] Checkpoint: complete (every success criterion in the spec ticked)

@@ -13,7 +13,7 @@ import shutil
 from werkzeug.utils import secure_filename
 from werkzeug.exceptions import RequestEntityTooLarge
 from extensions import db
-from sqlalchemy import text
+from sqlalchemy import func, or_, text, update
 from pathlib import Path
 import uuid
 
@@ -46,6 +46,7 @@ IMAGE_SIGNATURES = {
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
 from models import Letter, User, Page, Tag  # noqa: E402
 import search  # noqa: E402
+import drafting  # noqa: E402
 import pairing  # noqa: E402
 
 LINK_EXPIRED = "This link has expired. Generate a new code on your computer."
@@ -160,7 +161,8 @@ def details():
     query = request.args.get("q", "").strip()
     # With a search, each page gets a read-only preview of its transcription with the matches highlighted
     previews = {page.id: search.highlight_terms(page.transcription, query) for page in letter.pages} if query else {}
-    return render_template("details.html", letter = letter, pages = letter.pages, query = query, previews = previews)
+    return render_template("details.html", letter = letter, pages = letter.pages, query = query, previews = previews,
+                           drafting_enabled = drafting.is_configured(), reviewed_message = drafting.REVIEWED_MESSAGE)
     
     
 @app.route("/upload", methods=["GET", "POST"])
@@ -446,6 +448,49 @@ def autosave():
         # Handle or log the error
         raise
         
+@app.route("/draft", methods=["POST"])
+@login_required
+def draft():
+    """Fill one empty page with a first-draft transcription from Claude. Never replaces existing text."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Invalid request"), 400
+    try:
+        page_id = int(data.get("page"))
+    except (TypeError, ValueError):
+        return jsonify(error="Invalid page"), 400
+
+    page = db.session.get(Page, page_id)
+    if page is None or page.letter.owner_id != session["user_id"]:
+        return jsonify(error="Page not found"), 404
+    if page.letter.status == "reviewed":
+        return jsonify(error=drafting.REVIEWED_MESSAGE), 409
+    if (page.transcription or "").strip():
+        return jsonify(error=drafting.NOT_EMPTY_MESSAGE), 409
+    if not drafting.is_configured():
+        return jsonify(error=drafting.NOT_CONFIGURED_MESSAGE), 503
+
+    try:
+        draft_text = drafting.draft_page(os.path.join(app.config["UPLOAD_FOLDER"], page.file_path),
+                                         drafting.model_name())
+    except drafting.DraftError as e:
+        return jsonify(error=e.message), e.status
+
+    # Write only if the page is still empty: the user may have typed while Claude was working
+    blank = or_(Page.transcription.is_(None), func.trim(Page.transcription, " \t\r\n") == "")
+    result = db.session.execute(update(Page).where(Page.id == page.id, blank).values(transcription=draft_text))
+    if result.rowcount == 0:
+        db.session.rollback()
+        return jsonify(error=drafting.CHANGED_MESSAGE), 409
+    try:
+        search.reindex_letter(page.letter_id)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+    return jsonify(status="drafted", transcription=draft_text)
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     """Log user in"""
