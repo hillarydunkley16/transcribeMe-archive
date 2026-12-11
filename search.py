@@ -19,8 +19,14 @@ MAX_TERMS = 10
 MAX_TERM_LENGTH = 64
 
 
+def _on_sqlite():
+    return db.session.get_bind().dialect.name == "sqlite"
+
+
 def init_search_index():
     """Create the FTS table if needed and index every existing letter the first time."""
+    if not _on_sqlite():
+        return  # TODO(T3): Postgres full-text search replaces FTS5
     already_there = db.session.execute(
         text("SELECT 1 FROM sqlite_master WHERE name = 'letters_fts'")
     ).first()
@@ -38,6 +44,8 @@ def init_search_index():
 
 def reindex_letter(letter_id):
     """Rebuild one letter's search row. Call it in the same transaction as the change."""
+    if not _on_sqlite():
+        return  # TODO(T3)
     db.session.execute(text("DELETE FROM letters_fts WHERE letter_id = :id"), {"id": letter_id})
     db.session.execute(text("""
         INSERT INTO letters_fts (letter_id, owner_id, filename, sender, recipient, tags, transcription)
@@ -50,6 +58,8 @@ def reindex_letter(letter_id):
 
 
 def remove_letter(letter_id):
+    if not _on_sqlite():
+        return  # TODO(T3)
     db.session.execute(text("DELETE FROM letters_fts WHERE letter_id = :id"), {"id": letter_id})
 
 

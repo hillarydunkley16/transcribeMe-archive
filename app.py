@@ -12,6 +12,8 @@ import shutil
 
 from werkzeug.utils import secure_filename
 from werkzeug.exceptions import RequestEntityTooLarge
+from dotenv import load_dotenv
+from config import database_uri
 from extensions import db
 from sqlalchemy import func, or_, text, update
 from pathlib import Path
@@ -30,8 +32,9 @@ basedir = os.path.abspath(os.path.dirname(__file__))
 if os.environ.get("LETTER_ARCHIVE_SESSION_DIR"):
     app.config["SESSION_FILE_DIR"] = os.environ["LETTER_ARCHIVE_SESSION_DIR"]
 Session(app)
-DATABASE_PATH = os.environ.get("LETTER_ARCHIVE_DB", os.path.join(basedir, "transcribe.db"))
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + DATABASE_PATH
+# The database is Postgres. DATABASE_URL comes from the environment or .env (real environment wins).
+load_dotenv(os.path.join(basedir, ".env"))
+app.config["SQLALCHEMY_DATABASE_URI"] = database_uri(os.environ.get("DATABASE_URL"))
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = os.path.abspath(os.environ.get("LETTER_ARCHIVE_UPLOADS", os.path.join(basedir, "uploads")))
 db.init_app(app)

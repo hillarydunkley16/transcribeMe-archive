@@ -16,10 +16,20 @@ A private web app for uploading scanned letters, transcribing them and searching
 | Part           | Choice                                  |
 | -------------- | --------------------------------------- |
 | Backend        | Python with Flask                       |
-| Database       | SQLite                                  |
+| Database       | Postgres                                |
 | Frontend       | HTML, CSS, JavaScript                   |
 | AI (from v2.0) | Claude API, called only from the server |
 | Demo data      | Sample letters only, no client material |
+
+### Database setup (Postgres)
+
+The app reads `DATABASE_URL` from the environment or from `.env` (the real environment wins), for example `postgresql://user@localhost:5432/letter_archive`. It will not start without it.
+
+The tests wipe and recreate every table, so they use a separate database set in `TEST_DATABASE_URL`, for example `postgresql://user@localhost:5432/letter_archive_test`. pytest refuses to run if that variable is unset, is the same as `DATABASE_URL`, or names a database without `test` in its name.
+
+```
+TEST_DATABASE_URL=postgresql://user@localhost:5432/letter_archive_test .venv/bin/python -m pytest
+```
 
 
 

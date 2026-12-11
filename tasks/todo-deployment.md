@@ -9,9 +9,9 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Verify: the note cites the docs pages it came from.
   - Files: `tasks/plan-deployment.md`
 
-- [ ] T2: Run the app and tests on Postgres (**ASK FIRST**: creating the Neon project and a dev branch)
-  - Acceptance: `DATABASE_URL` drives `SQLALCHEMY_DATABASE_URI` (`postgres://` rewritten to `postgresql://`), the app refuses to start without it outside `TESTING`, `psycopg[binary]` is pinned, `conftest.py` uses `TEST_DATABASE_URL`, fails loudly when it is unset or equals `DATABASE_URL`, and no longer reads `transcribe.db` with `sqlite3`. `.env.example` lists the new variables.
-  - Verify: `TEST_DATABASE_URL=... .venv/bin/python -m pytest tests/test_upload.py tests/test_details_metadata.py` passes (search, pairing and draft tests may still fail until T3-T4). With the variable unset, pytest errors out with a clear message.
+- [x] T2: Run the app and tests on Postgres (done against a local Postgres 17; the Neon project is still to be created before T8)
+  - Acceptance: `DATABASE_URL` drives `SQLALCHEMY_DATABASE_URI` (`postgres://` rewritten to `postgresql://`), the app refuses to start without it outside `TESTING`, `psycopg[binary]` is pinned, `conftest.py` uses `TEST_DATABASE_URL`, fails loudly when it is unset or equals `DATABASE_URL`, and no longer reads `transcribe.db` with `sqlite3`. `.env.example` lists the new variables (not done: the deny rules block Claude from touching `.env*` files, so add `DATABASE_URL=` and `TEST_DATABASE_URL=` by hand; the README documents both).
+  - Verify: `TEST_DATABASE_URL=... .venv/bin/python -m pytest tests/test_upload.py tests/test_details_metadata.py` passes (search, pairing and draft tests may still fail until T3-T4; the search hooks are no-ops on Postgres until T3). With the variable unset, pytest errors out with a clear message.
   - Files: `app.py`, `requirements.txt`, `tests/conftest.py`, `.env.example`
 
 - [ ] T3: Port `search.py` to Postgres full-text search
