@@ -9,6 +9,27 @@ function debounce(func, delay = 500) {
       }, delay);
     };
   }
+// A reviewed letter cannot get new drafts. After the status is saved, make every Generate draft
+// button match: disabled with the reason when reviewed, enabled again when back to draft.
+// (The server enforces this too; this only keeps the page in step without a reload.)
+function syncDraftButtons(status, reviewedMessage) {
+    document.querySelectorAll(".draft-tools").forEach(function (tools) {
+        const button = tools.querySelector("[data-draft-button]");
+        const message = tools.querySelector("[data-draft-message]");
+        if (!button) return;
+        if (status === "reviewed") {
+            button.disabled = true;
+            button.title = reviewedMessage;
+            if (message) message.textContent = reviewedMessage;
+        } else {
+            button.disabled = false;
+            button.removeAttribute("title");
+            // Clear only the reviewed reason, not a message about a failed draft
+            if (message && message.textContent === reviewedMessage) message.textContent = "";
+        }
+    });
+}
+
 async function autoSaveStatus(inputevent){
     const letterId = document.querySelector('[name = "id"]');
     
@@ -26,6 +47,7 @@ async function autoSaveStatus(inputevent){
         }
         const result = await response.json();
         console.log('Status saved:', result.status);
+        syncDraftButtons(result.status, inputevent.target.dataset.reviewedMessage);
         } catch (error) {
             console.error(error.message);
         }

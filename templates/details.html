@@ -24,7 +24,7 @@
         <div class="col-md-4"><label class="form-label" for="date">Date</label>
             <input class="form-control" id="date" name="date" type="date" value="{{ letter.letter_date or '' }}"></div>
     </div>
-    <select name = "status">
+    <select name = "status" data-reviewed-message="{{ reviewed_message }}">
         <option value ="draft" {% if letter.status != "reviewed" %}selected{% endif %}>
             Draft
         </option>

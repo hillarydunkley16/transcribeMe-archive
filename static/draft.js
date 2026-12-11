@@ -39,7 +39,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 message.textContent = "Couldn't reach the server. Try again.";
             } finally {
                 textarea.readOnly = false;
-                button.disabled = false;
+                // The letter may have been marked reviewed while Claude was working
+                const status = document.querySelector('[name="status"]');
+                button.disabled = !!status && status.value === "reviewed";
             }
         });
     });
