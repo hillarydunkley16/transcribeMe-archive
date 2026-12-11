@@ -4,9 +4,13 @@ import shutil
 import sys
 
 import pytest
+from dotenv import load_dotenv
 from pypdf import PdfWriter
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# TEST_DATABASE_URL (and the real DATABASE_URL, which it is checked against) can live in .env.
+# Variables already in the environment win.
+load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
 REAL_UPLOADS = os.path.join(PROJECT_ROOT, "uploads")
 
 
