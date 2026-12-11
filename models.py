@@ -1,3 +1,5 @@
+from sqlalchemy.dialects.postgresql import TSVECTOR
+
 from extensions import db
 
 
@@ -20,6 +22,12 @@ class Letter(db.Model):
     pages = db.relationship("Page", backref="letter", order_by="Page.page_number")
     filename = db.Column(db.Text)
     tags = db.relationship("Tag", backref="letter", cascade="all, delete-orphan", order_by="Tag.id")
+    # Full-text search (see search.py). search_text is the words of the letter as one string, kept in step by
+    # search.reindex_letter. search_vector is computed from it by Postgres and indexed. 'simple' means no
+    # stemming and no stop words, so every word the user typed can be found.
+    search_text = db.Column(db.Text)
+    search_vector = db.Column(TSVECTOR, db.Computed("to_tsvector('simple', coalesce(search_text, ''))", persisted=True))
+    __table_args__ = (db.Index("ix_letters_search_vector", "search_vector", postgresql_using="gin"),)
 
 
 class Page(db.Model):

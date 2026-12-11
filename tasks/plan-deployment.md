@@ -27,6 +27,15 @@ Implements `SPEC-deployment.md`. Fourteen tasks in four phases, each verified be
 
 Sources: Vercel docs on [private storage](https://vercel.com/docs/vercel-blob/private-storage), [client uploads](https://vercel.com/docs/vercel-blob/client-upload), the [JS SDK](https://vercel.com/docs/vercel-blob/using-blob-sdk), and the [private Blob GA changelog](https://vercel.com/changelog/vercel-private-blob-is-now-generally-available). Python-SDK gap from Vercel's Blob migration guides.
 
+## T3 findings (search port, 2026-12-11)
+
+- **Design as built:** `letters.search_text` (plain text: filename, sender, recipient, tags, transcriptions) is rebuilt by `search.reindex_letter`. `letters.search_vector` is a `tsvector` that Postgres computes from it (`to_tsvector('simple', ...)`, stored) with a GIN index, both defined in `models.py`. `simple` means no stemming and no stop words, like FTS5. Deleting a letter deletes its search data, so `search.remove_letter` is gone.
+- **Query:** `to_tsquery('simple', 'dear:* & garden:*')`. Only letters and digits survive `query_terms`, so no tsquery syntax gets through. Ranking is `ts_rank(..., 2)` (length-normalised), snippets come from `ts_headline` using the same control-character markers as before.
+- **`<` and `>`:** `ts_headline` drops anything that looks like an HTML tag, so angle brackets are swapped for control characters while it runs and restored afterwards.
+- **Known differences from FTS5:** (1) a filename like `christmas_card.png` is one token, so searching `christmas` finds it but `card` does not; (2) snippets have no `…` at the cut ends; (3) rows are ordered by rank, then letter id.
+- **Moved up from T4:** the home page's `GROUP_CONCAT` query ran on every request, so no search test could pass until it became `string_agg(... ORDER BY page_number)`. It is fixed here. The `/draft` trim check and `pairing.py` already work on Postgres (their tests pass), so T4 is now a confirmation pass.
+- **Tests:** each test session now starts by dropping and recreating the test database's `public` schema (guarded by the "test" in the name), because `create_all` never alters a table that already exists and there are no migrations.
+
 ## Dependency graph
 
 ```

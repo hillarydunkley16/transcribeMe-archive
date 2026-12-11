@@ -37,6 +37,20 @@ def _test_database_url():
     return url
 
 
+def _empty_the_test_database(url):
+    """Start every test session from nothing, so tables left by an older version of the schema can't linger.
+    (create_all never changes a table that already exists, and there are no migrations.)
+    Only ever called with the URL that _test_database_url has checked."""
+    from sqlalchemy import create_engine, text
+    from config import database_uri
+    sys.path.insert(0, PROJECT_ROOT)
+    engine = create_engine(database_uri(url))
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+    engine.dispose()
+
+
 @pytest.fixture(scope="session")
 def app_module(tmp_path_factory):
     """Import app.py once, pointed at the test database and temporary upload and session folders."""
@@ -45,6 +59,7 @@ def app_module(tmp_path_factory):
     base = tmp_path_factory.mktemp("letter_archive")
     # Set before the import so a DATABASE_URL in .env cannot win
     os.environ["DATABASE_URL"] = _test_database_url()
+    _empty_the_test_database(os.environ["DATABASE_URL"])
     os.environ["LETTER_ARCHIVE_UPLOADS"] = str(base / "uploads")
     os.environ["LETTER_ARCHIVE_SESSION_DIR"] = str(base / "sessions")
     os.makedirs(base / "uploads")

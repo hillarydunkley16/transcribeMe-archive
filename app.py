@@ -115,13 +115,9 @@ def index():
         letters.filename,
         letters.letter_date,
         letters.status,
-        GROUP_CONCAT(pages.transcription, ' ') AS transcribed_pages
+        string_agg(pages.transcription, ' ' ORDER BY pages.page_number) AS transcribed_pages
     FROM letters
-    LEFT JOIN (
-        SELECT letter_id, transcription
-        FROM pages
-        ORDER BY page_number ASC
-    ) AS pages ON letters.id = pages.letter_id
+    LEFT JOIN pages ON letters.id = pages.letter_id
     WHERE letters.owner_id = :user_id
     GROUP BY letters.id
 """)
@@ -584,7 +580,7 @@ def apology(message, code=400):
 @login_required
 def delete(letter_id): 
     """
-    Delete one of the user's own letters with all its pages (and its search row).
+    Delete one of the user's own letters with all its pages (its search data is part of the letter row).
     Someone else's letter looks the same as a missing one: 404.
     """
     letter = db.session.execute(db.select(Letter).filter_by(id=letter_id, owner_id = session["user_id"])).scalars().first()
@@ -593,7 +589,6 @@ def delete(letter_id):
     for page in letter.pages: 
         db.session.delete(page)
     db.session.delete(letter)
-    search.remove_letter(letter_id)
     db.session.commit()
     flash('Item deleted successfully.')
     return redirect("/")

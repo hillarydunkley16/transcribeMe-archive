@@ -88,7 +88,7 @@ date --> form
 - [x] Zoom and pan on the scan
 - [x] Autosave
 - [x] Tag letters, then filter the home list by tag (free-text tags, no person/place/topic types)
-- [x] Full-text search with highlighted matches (SQLite FTS5)
+- [x] Full-text search with highlighted matches (SQLite FTS5 at first, now Postgres full-text search)
 - [x] Delete
 - [x] Upload from a phone by scanning a QR code (see below)
 

@@ -14,12 +14,12 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Verify: `TEST_DATABASE_URL=... .venv/bin/python -m pytest tests/test_upload.py tests/test_details_metadata.py` passes (search, pairing and draft tests may still fail until T3-T4; the search hooks are no-ops on Postgres until T3). With the variable unset, pytest errors out with a clear message.
   - Files: `app.py`, `requirements.txt`, `tests/conftest.py`, `.env.example`
 
-- [ ] T3: Port `search.py` to Postgres full-text search
+- [x] T3: Port `search.py` to Postgres full-text search (full suite: 182 passed on local Postgres; also fixed the home page `string_agg` query, which was planned for T4)
   - Acceptance: `letters.search_text` tsvector column with a GIN index. `reindex_letter` and `delete_from_index` keep their signatures. `search_letters` returns ranked results with highlighted snippets, scoped to the owner, with prefix matching and safe handling of punctuation and quotes. `GROUP_CONCAT` replaced by `string_agg`. FTS5 code and the `letters_fts` table are gone.
   - Verify: `.venv/bin/python -m pytest tests/test_search.py` passes. Tests that dropped `letters_fts` are rewritten to test the same behavior against the new column.
   - Files: `search.py`, `models.py`, `tests/test_search.py`, `tests/conftest.py`
 
-- [ ] T4: Fix the remaining SQLite-only SQL
+- [ ] T4: Fix the remaining SQLite-only SQL (the index query is done in T3; `/draft` trim and `pairing.py` already pass on Postgres, so this is now a confirmation pass plus a run on Neon)
   - Acceptance: the index-page query uses `string_agg` with the page-number order preserved. `/draft`'s "is the page still blank" check works on Postgres (`btrim` or a Python-side check). `pairing.py` statements run unchanged on Postgres (rowcount, timestamps).
   - Verify: `.venv/bin/python -m pytest` passes in full against Postgres.
   - Files: `app.py`, `pairing.py`, `tests/test_pairing.py`
