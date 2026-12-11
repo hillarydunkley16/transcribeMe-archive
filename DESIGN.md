@@ -134,3 +134,146 @@ Checked against `references/visual/ai-tells.md` (Last reviewed 2026-07): the det
 - Flags depend on per-word confidence data the app does not store yet (build dependency, not design).
 
 <!-- END OF DNA -->
+
+# Phase 4: Type and color
+**Date:** 2026-12-11 · Appended below the DNA. Phase 5 appends token tiers and components below this section.
+
+## Fonts
+- **Serif (book voice): Literata** (SIL OFL). Built for long on-screen reading, with a large x-height and a real italic (notes use it; no faux italic). Weights used: 400, 600; italic 400.
+- **Sans (interface voice): Source Sans 3** (SIL OFL). Humanist like Literata, so the pair is harmony, not the uncanny middle. Weights used: 400, 600.
+- Two families, no monospace, real weights only. Not Inter, Roboto, Open Sans, system-ui or Space Grotesk.
+- **Loading:** self-host WOFF2 (latin subset, variable files) in `static/fonts/`, declared with `@font-face` and `font-display: swap`, with the roman serif preloaded. Self-hosting means a relative's phone makes no request to a font CDN. A Google Fonts `<link>` for the same two families is the fallback if self-hosting is not wanted.
+- **Fallbacks** are chosen for similar structure: Georgia (the screen-tuned serif) and Arial.
+
+## Type and color tokens
+
+```css
+:root {
+  /* Families */
+  --font-serif: "Literata", Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --font-sans: "Source Sans 3", "Helvetica Neue", Arial, sans-serif;
+
+  /* Scale: hand-set for screen, about 1.2 apart above base. rem, so it follows the user's setting. */
+  --text-xs: 0.8125rem;   /* 13px  margin apparatus, note attribution (floor) */
+  --text-sm: 0.9375rem;   /* 15px  note text, status lines, table cells */
+  --text-base: 1rem;      /* 16px  forms, buttons, navigation, capture screen text */
+  --text-md: 1.0625rem;   /* 17px  transcription on phone */
+  --text-lg: 1.125rem;    /* 18px  transcription on wide screens */
+  --text-xl: 1.375rem;    /* 22px  legend headings */
+  --text-2xl: 1.625rem;   /* 26px  screen headings on phone, capture "Sent" */
+  --text-3xl: 2rem;       /* 32px  letter title on phone */
+  --text-4xl: 2.5rem;     /* 40px  letter title on wide screens */
+
+  --text-reading: var(--text-md);  /* the transcription token; 17px on phone */
+
+  /* Line height */
+  --leading-reading: 1.65;  /* transcription: room for the flag underline */
+  --leading-note: 1.5;
+  --leading-ui: 1.45;
+  --leading-heading: 1.25;
+  --measure-reading: 62ch;
+
+  /* Ground and ink (flat, warm; seed hue 257.6 for the accent, hue 85 for paper and ink, both muted) */
+  --paper: #f6f0e4;        /* the ground, every screen */
+  --paper-sunk: #efe7d6;   /* hover and pressed tint on controls */
+  --paper-lift: #fbf8f3;   /* form fields */
+  --ink: #2f2e2a;          /* body, headings, transcription */
+  --ink-soft: #66635c;     /* status lines, margin apparatus, attribution, placeholder */
+  --note-graphite: #575a60; /* note text, like pencil */
+  --accent: #4e6485;       /* links, primary action fill, "reviewed" */
+  --accent-deep: #232e3f;  /* hover, focus ring */
+  --on-accent: var(--paper);
+
+  /* Rules: one mid-tone so a frame reads against a white scan and a dark brown scan */
+  --rule: #8c8374;         /* frame, legends, scan/text split, input border, note margin line */
+  --rule-faint: #d5cdbd;   /* table row separators only; decorative, never a frame or input border */
+  --focus-ring: var(--accent-deep);
+
+  /* Status (text color, always with a text label; never red) */
+  --status-draft: var(--note-graphite);
+  --status-reviewed: var(--accent);
+  --status-saving: var(--ink-soft);
+
+  /* The reserved red (see "The reserved red" above) */
+  --flag: #b3152b;
+  --flag-thickness: 1.5px;
+  --flag-offset: 0.28em;
+}
+@media (min-width: 45rem) { :root { --text-reading: var(--text-lg); } } /* 720px; Phase 5 settles the breakpoint */
+```
+
+## Type roles
+
+| Role | Family | Token | Notes |
+|------|--------|-------|-------|
+| Transcription | serif 400 | `--text-reading` (17px phone, 18px wide), leading 1.65 | ragged right, no justification, paragraph gap `--space-4`, max `--measure-reading` |
+| Letter title | serif 600 | `--text-3xl` phone, `--text-4xl` wide, leading 1.25 | flush-left |
+| Legend heading | serif 600 | `--text-xl` | sits on the legend rule; no uppercase |
+| Screen heading (owner screens) | serif 600 | `--text-2xl` | |
+| Note text | serif italic 400, `--note-graphite` | `--text-sm` (15px), leading 1.5 | minimum 14px |
+| Note attribution (name, date) | sans 400, `--ink-soft` | `--text-xs` (13px) | minimum 13px |
+| Margin apparatus, status lines | sans 400, `--ink-soft` | `--text-xs` or `--text-sm` | |
+| Table cells; table headers | sans 400; sans 600 | `--text-sm` | headers not uppercase |
+| Navigation, forms, buttons | sans 400 / 600 | `--text-base` | |
+| Capture screen | sans | `--text-base` body, `--text-lg` buttons, `--text-2xl` message | one column |
+
+## Color roles
+- **Ground:** `--paper`, flat, one tone on every screen. Cream is warm but low in chroma, so it sits quietly beside a white scan and a brown one.
+- **Accent:** `--accent` (muted blue-black ink) for links, the primary button fill (text `--on-accent`) and the "reviewed" status. Hover moves to `--accent-deep`. Links carry a solid 1px underline; wavy is reserved for flags.
+- **Neutrals:** `--ink`, `--ink-soft`, `--note-graphite`. Status is a text label in a quiet color, never a fill and never red. Errors are a plain text label with the 2px `--rule-firm` in `--ink`.
+- **Destructive actions** use `--ink` text on `--paper`, no red, through the inline confirm.
+- **The only warm, saturated value is `--flag`.** It is a cool-leaning crimson with no orange in it, kept clear of brick, rust and terracotta.
+
+## The flag style
+
+```css
+.flag {
+  color: var(--flag);
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--flag);
+  text-decoration-thickness: var(--flag-thickness);
+  text-underline-offset: var(--flag-offset);
+  text-decoration-skip-ink: none;
+}
+```
+- Each flagged word is its own element. The space between two neighbours is outside both, so two flags read as two waves and the count stays honest.
+- The underline is the cue, the red reinforces it: it reads in grayscale and for color-blind readers, and the straight underline on links keeps the two apart by shape.
+- At 1.65 leading and a 0.28em offset the wave clears descenders and the next line's ascenders, so a paragraph with many flags (tested at 14) does not collide.
+- No weight change, background, border or icon on a flag.
+
+## Contrast (WCAG 2.x, text 4.5:1, rule and focus 3:1)
+Generated ramps: `node palette.mjs --seed 257.6 --chroma muted --harmony mono --scheme light` (accent) and `--seed 85` (paper and ink), both exit 0. Project pairs: `.design-foundations/build/2026-12-11-letter-archive-phase-4-contrast.mjs` (28 pairs, all pass).
+
+| Pair (every text token on every surface it is used on; rule and focus are non-text) | Ratio | Target |
+|------|-------|-------|
+| --ink on --paper | 11.98 | 4.5 |
+| --ink on --paper-sunk | 11.05 | 4.5 |
+| --ink on --paper-lift | 12.83 | 4.5 |
+| --ink-soft on --paper | 5.28 | 4.5 |
+| --ink-soft on --paper-sunk | 4.87 | 4.5 |
+| --ink-soft on --paper-lift | 5.66 | 4.5 |
+| --note-graphite on --paper | 6.09 | 4.5 |
+| --note-graphite on --paper-sunk | 5.62 | 4.5 |
+| --note-graphite on --paper-lift | 6.53 | 4.5 |
+| --accent on --paper | 5.31 | 4.5 |
+| --accent on --paper-sunk | 4.90 | 4.5 |
+| --accent on --paper-lift | 5.69 | 4.5 |
+| --accent-deep on --paper | 12.06 | 4.5 |
+| --accent-deep on --paper-sunk | 11.13 | 4.5 |
+| --accent-deep on --paper-lift | 12.92 | 4.5 |
+| --flag on --paper | 6.05 | 4.5 |
+| --flag on --paper-sunk | 5.58 | 4.5 |
+| --flag on --paper-lift | 6.48 | 4.5 |
+| --on-accent (paper) on --accent (primary button fill) | 5.31 | 4.5 |
+| --on-accent (paper) on --accent-deep (button hover) | 12.06 | 4.5 |
+| --rule vs --paper (frame, legend, split) | 3.30 | 3 |
+| --rule vs --paper-lift (input border) | 3.53 | 3 |
+| --rule vs --paper-sunk (control border on hover) | 3.04 | 3 |
+| --rule vs white scan (frame edge) | 3.74 | 3 |
+| --rule vs dark-brown scan (frame edge) | 3.66 | 3 |
+| --focus-ring (--accent-deep) vs --paper | 12.06 | 3 |
+| --focus-ring vs --paper-lift | 12.92 | 3 |
+| --flag wavy underline vs --paper (non-text) | 6.05 | 3 |
+
+Status tokens are aliases (`--status-draft` = `--note-graphite`, `--status-reviewed` = `--accent`, `--status-saving` = `--ink-soft`), so their rows are the ones above.

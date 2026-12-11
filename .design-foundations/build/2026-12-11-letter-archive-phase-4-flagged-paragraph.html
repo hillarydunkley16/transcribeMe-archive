@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 4 flagged paragraph mock - Kept Margins</title>
+<style>
+/* Tokens copied from DESIGN.md (Phase 3 space/radius/rule + Phase 4 type/color). Fonts are not installed in this environment, so the fallback stack (Georgia, Arial) renders. */
+:root {
+  /* Spacing: 2:3 progression from 1rem (the book-page ratio).
+     Tight steps (1-3) inside a group, large steps (6-8) between groups. */
+  --space-1: 0.25rem;   /*  4px  hairline gaps, icon-to-label */
+  --space-2: 0.5rem;    /*  8px  label to field, name to date */
+  --space-3: 0.75rem;   /* 12px  legend gap, inline control gaps */
+  --space-4: 1rem;      /* 16px  base: paragraph gap, field to field */
+  --space-5: 1.5rem;    /* 24px  legend stub, block padding */
+  --space-6: 2.25rem;   /* 36px  between groups inside a section */
+  --space-7: 3.375rem;  /* 54px  between sections, between letter pages */
+  --space-8: 5rem;      /* 80px  page top and bottom margins on wide screens */
+
+  /* Radius: book corners are square. */
+  --radius-none: 0;      /* pages, scans, notes, sections, rules, tables */
+  --radius-control: 2px; /* inputs, buttons, the focus ring; nothing else */
+
+  /* Rules: solid only. Color comes from the Phase 4 rule token. */
+  --rule-style: solid;
+  --rule-hair: 1px;      /* legends, scan frame, scan/text split, table rows, note margin line */
+  --rule-firm: 2px;      /* error state and focus ring only */
+  --focus-offset: 2px;
+}
+:root {
+  /* Families */
+  --font-serif: "Literata", Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --font-sans: "Source Sans 3", "Helvetica Neue", Arial, sans-serif;
+
+  /* Scale: hand-set for screen, about 1.2 apart above base. rem, so it follows the user's setting. */
+  --text-xs: 0.8125rem;   /* 13px  margin apparatus, note attribution (floor) */
+  --text-sm: 0.9375rem;   /* 15px  note text, status lines, table cells */
+  --text-base: 1rem;      /* 16px  forms, buttons, navigation, capture screen text */
+  --text-md: 1.0625rem;   /* 17px  transcription on phone */
+  --text-lg: 1.125rem;    /* 18px  transcription on wide screens */
+  --text-xl: 1.375rem;    /* 22px  legend headings */
+  --text-2xl: 1.625rem;   /* 26px  screen headings on phone, capture "Sent" */
+  --text-3xl: 2rem;       /* 32px  letter title on phone */
+  --text-4xl: 2.5rem;     /* 40px  letter title on wide screens */
+
+  --text-reading: var(--text-md);  /* the transcription token; 17px on phone */
+
+  /* Line height */
+  --leading-reading: 1.65;  /* transcription: room for the flag underline */
+  --leading-note: 1.5;
+  --leading-ui: 1.45;
+  --leading-heading: 1.25;
+  --measure-reading: 62ch;
+
+  /* Ground and ink (flat, warm; seed hue 257.6 for the accent, hue 85 for paper and ink, both muted) */
+  --paper: #f6f0e4;        /* the ground, every screen */
+  --paper-sunk: #efe7d6;   /* hover and pressed tint on controls */
+  --paper-lift: #fbf8f3;   /* form fields */
+  --ink: #2f2e2a;          /* body, headings, transcription */
+  --ink-soft: #66635c;     /* status lines, margin apparatus, attribution, placeholder */
+  --note-graphite: #575a60; /* note text, like pencil */
+  --accent: #4e6485;       /* links, primary action fill, "reviewed" */
+  --accent-deep: #232e3f;  /* hover, focus ring */
+  --on-accent: var(--paper);
+
+  /* Rules: one mid-tone so a frame reads against a white scan and a dark brown scan */
+  --rule: #8c8374;         /* frame, legends, scan/text split, input border, note margin line */
+  --rule-faint: #d5cdbd;   /* table row separators only; decorative, never a frame or input border */
+  --focus-ring: var(--accent-deep);
+
+  /* Status (text color, always with a text label; never red) */
+  --status-draft: var(--note-graphite);
+  --status-reviewed: var(--accent);
+  --status-saving: var(--ink-soft);
+
+  /* The reserved red (see "The reserved red" above) */
+  --flag: #b3152b;
+  --flag-thickness: 1.5px;
+  --flag-offset: 0.28em;
+}
+@media (min-width: 45rem) { :root { --text-reading: var(--text-lg); } } /* 720px; Phase 5 settles the breakpoint */
+
+:root { --rule-firm: 2px; /* mock-only: stand-in scan placeholder colors, not design tokens */ --mock-scan-white: #ffffff; --mock-scan-white-line: #c9c9c9; --mock-scan-brown: #3b2a1e; --mock-scan-brown-line: #7a6450; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 var(--text-base)/var(--leading-ui) var(--font-sans); }
+body.gray { filter: grayscale(1); }
+main { max-width: 62rem; margin: 0 auto; padding: var(--space-6) var(--space-4) var(--space-8); }
+h1 { font: 600 var(--text-3xl)/var(--leading-heading) var(--font-serif); margin: 0 0 var(--space-2); }
+@media (min-width: 45rem) { h1 { font-size: var(--text-4xl); } }
+.status { font-size: var(--text-sm); color: var(--ink-soft); margin: 0 0 var(--space-6); }
+.status b { font-weight: 600; color: var(--status-draft); }
+a { color: var(--accent); text-decoration: underline solid; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.legend { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-5); font: 600 var(--text-xl)/var(--leading-heading) var(--font-serif); }
+.legend::before { content: ""; width: var(--space-5); border-top: var(--rule-hair) solid var(--rule); }
+.legend::after { content: ""; flex: 1; border-top: var(--rule-hair) solid var(--rule); }
+.page { display: grid; grid-template-columns: 1fr; gap: var(--space-5); margin-bottom: var(--space-7); }
+@media (min-width: 45rem) { .page { grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: var(--space-5); } }
+.scan { border: var(--rule-hair) var(--rule-style) var(--rule); border-radius: var(--radius-none); aspect-ratio: 3 / 4; width: 100%; max-width: 18rem; }
+.scan.white { background: var(--mock-scan-white) repeating-linear-gradient(to bottom, transparent 0 27px, var(--mock-scan-white-line) 27px 28px); }
+.scan.brown { background: var(--mock-scan-brown) repeating-linear-gradient(to bottom, transparent 0 27px, var(--mock-scan-brown-line) 27px 28px); }
+.text { border-left: var(--rule-hair) solid var(--rule); padding-left: var(--space-5); max-width: var(--measure-reading); }
+@media (max-width: 44.99rem) { .text { border-left: 0; padding-left: 0; } }
+.transcription p { font: 400 var(--text-reading)/var(--leading-reading) var(--font-serif); margin: 0 0 var(--space-4); text-align: left; }
+.flag { color: var(--flag); text-decoration-line: underline; text-decoration-style: wavy; text-decoration-color: var(--flag); text-decoration-thickness: var(--flag-thickness); text-underline-offset: var(--flag-offset); text-decoration-skip-ink: none; }
+.flagcount { font-size: var(--text-xs); color: var(--ink-soft); margin: 0 0 var(--space-2); }
+.note { border-left: var(--rule-hair) solid var(--rule); padding-left: var(--space-4); max-width: 34rem; }
+.note p { font: italic 400 var(--text-sm)/var(--leading-note) var(--font-serif); color: var(--note-graphite); margin: 0 0 var(--space-1); }
+.note small { display: block; font-size: var(--text-xs); color: var(--ink-soft); }
+</style></head>
+<body><main>
+<h1>Letter to Mother, 1887</h1>
+<p class="status">Transcribed by software, <b>not yet checked</b>. Underlined words are ones the software was unsure of. <a href="#">Open page larger</a></p>
+
+<h2 class="legend">Page 1 of 2</h2>
+<section class="page">
+  <div class="scan white" role="img" aria-label="Placeholder: scan on white paper"></div>
+  <div class="text">
+    <p class="flagcount">15 uncertain words on this page</p>
+    <div class="transcription" id="t1"><p>Dear Mother, I hope this <span class="flag">finds</span> you well and that the <span class="flag">winter</span> has not been too <span class="flag">hard</span> on your <span class="flag">chest</span>. We reached <span class="flag">Halifax</span> on the <span class="flag">fourteenth</span> after a crossing that I will not <span class="flag">describe</span>, for Mrs. <span class="flag">Pettibone</span> was <span class="flag">ill</span> the whole way and <span class="flag">Edmund</span> very little better. The house on <span class="flag">Granville</span> Street is small but dry, and the landlady a <span class="flag">kindly</span> woman who keeps a good <span class="flag">table</span>. Write soon and tell me whether <span class="flag">Father</span> has sold the <span class="flag">mare</span>.</p></div>
+  </div>
+</section>
+
+<h2 class="legend">Page 2 of 2</h2>
+<section class="page">
+  <div class="scan brown" role="img" aria-label="Placeholder: scan on dark brown paper"></div>
+  <div class="text">
+    <p class="flagcount">10 uncertain words on this page</p>
+    <div class="transcription" id="t2"><p>Aunt <span class="flag">Lydia</span> writes that the <span class="flag">harvest</span> was <span class="flag">thin</span>, <span class="flag">poor</span> and late. Please send my <span class="flag">love</span> to all.</p><p>Your loving son, Thomas. I enclose a pressed <span class="flag">flower</span> from the garden, and <span class="flag">please</span> <span class="flag">do</span> <span class="flag">not</span> <span class="flag">fret</span>.</p></div>
+  </div>
+</section>
+
+<h2 class="legend">Notes</h2>
+<div class="note"><p>The mare was sold in March. Edmund is my great-grandfather.</p><small>Ruth, 3 December 2026</small></div>
+<p id="probe" class="status" style="margin-top:var(--space-6)"></p>
+</main>
+<script>
+if(location.hash==='#gray')document.body.classList.add('gray');
+document.querySelectorAll('.transcription p').forEach(e=>{});
+const cs=s=>getComputedStyle(document.querySelector(s));
+const r=cs('#t1 p'),n=cs('.note p'),a=cs('.note small');
+const flags=document.querySelectorAll('.flag').length;
+document.getElementById('probe').textContent=`PROBE width=${innerWidth} transcription=${r.fontSize} leading=${(parseFloat(r.lineHeight)/parseFloat(r.fontSize)).toFixed(2)} note=${n.fontSize} attribution=${a.fontSize} flags=${flags} family=${r.fontFamily.split(',')[0]}`;
+</script>
+</body></html>

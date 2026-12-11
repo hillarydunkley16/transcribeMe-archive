@@ -6,7 +6,7 @@
 **Research doc:** .design-foundations/research/2026-12-10-letter-archive.md (confirmed 2026-12-11)
 **Status:** in-progress
 **Started:** 2026-12-11
-**Current Phase:** 4
+**Current Phase:** 5
 **Workspace:** worktree .claude/worktrees/letter-archive on feature/letter-archive
 
 ## Context
@@ -243,3 +243,10 @@ Summary: JOURNEY.md now has Flows F1-F4 and Page specs for all 12 screens plus t
 - [x] Committed
 Commit: see git log
 Summary: DESIGN.md is locked with the "Kept Margins" DNA (14 spacing, radius and rule tokens, reserved-red rule with wavy-underline cue, serif/sans role split, flat cream ground); nothing above the END OF DNA marker changes in later phases. Carried: Phase 4 keeps the rule color legible against both white and brown scans, keeps red distinct from brick and rust, avoids Inter/Roboto/Open Sans/system-ui/Space Grotesk; Phase 5 settles 720px vs 768px, the margin-track width and how a flag clears.
+
+### Phase 4: Type and color (Gate: Standard)
+- [x] BUILD: Discovery + design + production complete (Literata serif, Source Sans 3 sans, cream paper, muted blue-black accent, crimson flag)
+- [x] REVIEW: PASS on attempt 2 (attempt 1 FAILED on an incomplete contrast table, fixed; a crashed re-review was re-run, not counted)
+- [x] Committed
+Commit: see git log
+Summary: DESIGN.md now has type scale, palette and flag style appended below the locked DNA (28 contrast pairs all AA; flag #b3152b at 6.05:1 on paper with a wavy underline; 17-18px reading size). Carried to Phase 5: verify Literata and Source Sans 3 on real renders (only the Georgia/Arial fallback was checked), settle 720px vs 768px, the margin-track width and how a flag clears, and keep --rule at 3.04:1 on paper-sunk in mind (thinnest margin).
