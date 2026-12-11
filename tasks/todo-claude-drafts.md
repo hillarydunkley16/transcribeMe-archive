@@ -13,10 +13,10 @@
   - Acceptance: `details()` passes `drafting_enabled`; no key means no button and no `draft.js`; button per page, disabled with a reason on reviewed letters; "Drafting..." state; fills the box; note shown and cleared on first edit; error text shown next to the button; autosave "Saving..." still works; no text overwritten if the user typed meanwhile
   - Verify: template tests (button present or absent); browser check with devtools using the fake or a real key; `grep -ri anthropic static templates` finds no key
   - Files: templates/details.html, static/draft.js, app.py, tests/test_draft.py
-- [ ] T4: Real-key manual check (user)
+- [x] T4: Real-key manual check (user)
   - Acceptance: put `ANTHROPIC_API_KEY` in `.env`; draft one sample page with each model; text appears, survives reload, is searchable; reviewed letter blocked in the UI
   - Verify: manual
-- [ ] Checkpoint: feature works end to end
+- [x] Checkpoint: feature works end to end
 - [x] T5: Comparison script
   - Acceptance: `scripts/compare_models.py` takes `--models`, reads `eval/pages` and `eval/truth`, computes CER and WER (stdlib edit distance), counts markers, time and tokens, writes `eval/RESULTS.md`; reuses `drafting` prompt and request code so the comparison tests what the app does
   - Verify: unit tests for CER/WER on known strings; dry run against a fake client
