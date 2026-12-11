@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Letter detail (owner, laptop) - wireframe mock</title>
+<!-- No DESIGN.md found - wireframe mode: greyscale defaults. Run /design-for-ai to establish tokens.
+     Only non-grey color: --flag, the uncertain-word wavy underline. -->
+<style>
+:root{
+  --background:#fff; --surface:#f5f5f5; --border-subtle:#e0e0e0; --border:#bdbdbd;
+  --text-secondary:#616161; --text:#212121; --accent-solid:#424242; --accent-on-solid:#fff;
+  --flag:#c0211f;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:var(--background);color:var(--text);line-height:1.5}
+main{max-width:1200px;margin:0 auto;padding:32px 32px 64px}
+h1{font-size:1.625rem;line-height:1.25;font-weight:600}
+.date,.status{color:var(--text-secondary);font-size:.9375rem;margin-top:4px}
+h2{font-size:1.125rem;font-weight:600}
+section{margin-top:40px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:12px;align-items:start}
+.scan{background:var(--border-subtle);border:2px solid var(--border);aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);font-size:.875rem}
+.transcript{font-size:1.0625rem;line-height:1.6}
+.transcript p+p{margin-top:1em}
+.u{text-decoration:underline wavy var(--flag);text-decoration-thickness:1.5px;text-underline-offset:4px}
+.legend{font-size:.875rem;color:var(--text-secondary);margin-bottom:12px}
+.share{border:1px solid var(--border);background:var(--surface);padding:16px;margin-top:12px}
+.share .row{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.share input{flex:1;min-width:280px;min-height:32px;font:inherit;font-size:.9375rem;padding:4px 8px;border:1px solid var(--border);background:var(--background);color:var(--text)}
+button{min-height:32px;padding:0 14px;font:inherit;font-size:.9375rem;font-weight:600;border-radius:2px;background:var(--accent-solid);color:var(--accent-on-solid);border:1px solid var(--accent-solid)}
+button.secondary{background:var(--background);color:var(--text);border-color:var(--border)}
+.note{border-left:2px solid var(--border);padding-left:12px;margin-top:20px;max-width:720px}
+.meta{font-size:.875rem;color:var(--text-secondary);margin-top:4px}
+.remove-link{font:inherit;font-size:.875rem;background:none;border:0;color:var(--text);text-decoration:underline;min-height:32px;padding:0;font-weight:400}
+.confirm{margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--border);background:var(--surface)}
+form{margin-top:32px;max-width:720px}
+label{display:block;font-weight:600;font-size:.9375rem;margin-top:16px}
+form input,form textarea{display:block;width:100%;margin-top:6px;font:inherit;padding:8px;border:1px solid var(--border);background:var(--background);color:var(--text)}
+textarea{min-height:90px}
+form button{margin-top:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Letter from Aunt Marge to Eleanor</h1>
+    <p class="date">March 14, 1962 &middot; 2 pages</p>
+    <p class="status">Transcribed by software; not yet checked</p>
+  </header>
+
+  <section aria-labelledby="share">
+    <h2 id="share">Share this letter</h2>
+    <div class="share">
+      <p>Link is on. Anyone with the link can read the letter and leave notes.</p>
+      <div class="row">
+        <input type="text" readonly value="https://letters.example/s/k3x9-demo-link" aria-label="Share link">
+        <button type="button">Copy link</button>
+        <button type="button" class="secondary">Turn off link</button>
+      </div>
+      <div class="row">
+        <span class="meta" style="margin:0">[State when no link exists: button "Create share link"]</span>
+        <button type="button" class="secondary">Create share link</button>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="pg1">
+    <h2 id="pg1">Page 1 of 2</h2>
+    <p class="legend">Words with a wavy underline were uncertain to the software.</p>
+    <div class="cols">
+      <div class="scan" role="img" aria-label="Scanned page 1">[Scanned page image - page 1]</div>
+      <div class="transcript">
+        <p>Dearest Eleanor, I hope this finds you well. The weather here has been <span class="u">dreadful</span> all week and the garden is nothing but mud.</p>
+        <p>Your father came by on Sunday with a basket of <span class="u">quinces</span> from the old tree. We made jam until well past nine, and he told the story about the <span class="u">ferry</span> again.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="pg2">
+    <h2 id="pg2">Page 2 of 2</h2>
+    <div class="cols">
+      <div class="scan" role="img" aria-label="Scanned page 2">[Scanned page image - page 2]</div>
+      <div class="transcript">
+        <p>Please write when you can. I keep your last letter by the <span class="u">window</span> and read it when the afternoons get long.</p>
+        <p>Give my love to Tom and the children. Tell little <span class="u">Pegeen</span> I have a surprise for her birthday, and that it is not a <span class="u">hat</span>.</p>
+        <p>Yours always, Marge</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="notes">
+    <h2 id="notes">Notes</h2>
+    <article class="note">
+      <p>I remember that quince tree. It fell in the storm the year after.</p>
+      <p class="meta">Tom, Dec 2, 2026</p>
+      <button type="button" class="remove-link">Remove</button>
+    </article>
+    <article class="note">
+      <p>The word on page 2 might be "Peggy", not what the software guessed.</p>
+      <p class="meta">Aunt Marge, Dec 5, 2026</p>
+      <div class="confirm" role="group" aria-label="Confirm removal">
+        <span>Remove this note from Aunt Marge?</span>
+        <button type="button" class="secondary">Remove</button>
+        <button type="button" class="secondary">Keep</button>
+      </div>
+    </article>
+
+    <form onsubmit="return false">
+      <label for="name">Your name</label>
+      <input id="name" type="text">
+      <label for="note">Leave a note</label>
+      <textarea id="note"></textarea>
+      <button type="submit">Add note</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>
