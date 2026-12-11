@@ -4,9 +4,9 @@
 **Track:** Standard
 **Entry stage:** Discover (no DESIGN.md or JOURNEY.md exist)
 **Research doc:** .design-foundations/research/2026-12-10-letter-archive.md (confirmed 2026-12-11)
-**Status:** in-progress
+**Status:** complete
 **Started:** 2026-12-11
-**Current Phase:** verify
+**Current Phase:** done
 **Workspace:** worktree .claude/worktrees/letter-archive on feature/letter-archive
 
 ## Context
@@ -264,3 +264,8 @@ Summary: DESIGN.md now has token tiers and component specs below the locked DNA 
 - [x] Committed
 Commit: see git log
 Summary: JOURNEY.md specs 9-12 carry final copy for every state; confirms are "Yes, <verb>" plus filled Keep; the bad-link page is identical for unknown and turned-off links.
+
+### Styled mock checkpoint (home and upload pages)
+- [x] Mock rendered (styled), reviewed: PASS (no Critical or Major; 4 Minor)
+- [x] User approved the direction (2026-12-11)
+Minor items for the app build: widen the upload transcription column at 1200px (page row nested inside the margin track), replace the one max-width media query with min-width rules, render a flagged word on a real screen to check the red, use a typographic apostrophe.

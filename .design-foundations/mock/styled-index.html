@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Library (populated) - styled mock</title>
+<!-- Styled mock (throwaway fidelity). Tokens copied from DESIGN.md (locked); hex values exist only in the :root token block below. Fonts: Literata + Source Sans 3 via Google Fonts link (fallback per DESIGN.md: Georgia / Arial). -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+:root {
+  /* Spacing: 2:3 progression from 1rem (the book-page ratio).
+     Tight steps (1-3) inside a group, large steps (6-8) between groups. */
+  --space-1: 0.25rem;   /*  4px  hairline gaps, icon-to-label */
+  --space-2: 0.5rem;    /*  8px  label to field, name to date */
+  --space-3: 0.75rem;   /* 12px  legend gap, inline control gaps */
+  --space-4: 1rem;      /* 16px  base: paragraph gap, field to field */
+  --space-5: 1.5rem;    /* 24px  legend stub, block padding */
+  --space-6: 2.25rem;   /* 36px  between groups inside a section */
+  --space-7: 3.375rem;  /* 54px  between sections, between letter pages */
+  --space-8: 5rem;      /* 80px  page top and bottom margins on wide screens */
+
+  /* Radius: book corners are square. */
+  --radius-none: 0;      /* pages, scans, notes, sections, rules, tables */
+  --radius-control: 2px; /* inputs, buttons, the focus ring; nothing else */
+
+  /* Rules: solid only. Color comes from the Phase 4 rule token. */
+  --rule-style: solid;
+  --rule-hair: 1px;      /* legends, scan frame, scan/text split, table rows, note margin line */
+  --rule-firm: 2px;      /* error state and focus ring only */
+  --focus-offset: 2px;
+}
+
+:root {
+  /* Families */
+  --font-serif: "Literata", Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --font-sans: "Source Sans 3", "Helvetica Neue", Arial, sans-serif;
+
+  /* Scale: hand-set for screen, about 1.2 apart above base. rem, so it follows the user's setting. */
+  --text-xs: 0.8125rem;   /* 13px  margin apparatus, note attribution (floor) */
+  --text-sm: 0.9375rem;   /* 15px  note text, status lines, table cells */
+  --text-base: 1rem;      /* 16px  forms, buttons, navigation, capture screen text */
+  --text-md: 1.0625rem;   /* 17px  transcription on phone */
+  --text-lg: 1.125rem;    /* 18px  transcription on wide screens */
+  --text-xl: 1.375rem;    /* 22px  legend headings */
+  --text-2xl: 1.625rem;   /* 26px  screen headings on phone, capture "Sent" */
+  --text-3xl: 2rem;       /* 32px  letter title on phone */
+  --text-4xl: 2.5rem;     /* 40px  letter title on wide screens */
+
+  --text-reading: var(--text-md);  /* the transcription token; 17px on phone */
+
+  /* Line height */
+  --leading-reading: 1.65;  /* transcription: room for the flag underline */
+  --leading-note: 1.5;
+  --leading-ui: 1.45;
+  --leading-heading: 1.25;
+  --measure-reading: 62ch;
+
+  /* Ground and ink (flat, warm; seed hue 257.6 for the accent, hue 85 for paper and ink, both muted) */
+  --paper: #f6f0e4;        /* the ground, every screen */
+  --paper-sunk: #efe7d6;   /* hover and pressed tint on controls */
+  --paper-lift: #fbf8f3;   /* form fields */
+  --ink: #2f2e2a;          /* body, headings, transcription */
+  --ink-soft: #66635c;     /* status lines, margin apparatus, attribution, placeholder */
+  --note-graphite: #575a60; /* note text, like pencil */
+  --accent: #4e6485;       /* links, primary action fill, "reviewed" */
+  --accent-deep: #232e3f;  /* hover, focus ring */
+  --on-accent: var(--paper);
+
+  /* Rules: one mid-tone so a frame reads against a white scan and a dark brown scan */
+  --rule: #8c8374;         /* frame, legends, scan/text split, input border, note margin line */
+  --rule-faint: #d5cdbd;   /* table row separators only; decorative, never a frame or input border */
+  --focus-ring: var(--accent-deep);
+
+  /* Status (text color, always with a text label; never red) */
+  --status-draft: var(--note-graphite);
+  --status-reviewed: var(--accent);
+  --status-saving: var(--ink-soft);
+
+  /* The reserved red (see "The reserved red" above) */
+  --flag: #b3152b;
+  --flag-thickness: 1.5px;
+  --flag-offset: 0.28em;
+}
+@media (min-width: 48rem) { :root { --text-reading: var(--text-lg); } } /* 768px; settled in Phase 5 (was 45rem) */
+
+:root {
+  /* New structural primitives (no new color, no new type size) */
+  --weight-regular: 400;
+  --weight-strong: 600;
+  --motion-state: 150ms;
+  --motion-ease: ease-out;
+  --size-touch: 2.75rem;      /* 44px: every interactive target */
+  --size-scan: 20rem;         /* scan column, max */
+  --size-scan-min: 14rem;     /* scan column, min */
+  --size-track: 11rem;        /* the margin track, wide only */
+  --size-form: 28rem;         /* narrow column: forms, login, capture */
+  --size-page: 72rem;         /* shell max width, padding included (= the wide breakpoint) */
+  --size-editor-min: 12rem;   /* transcription editor min height */
+  --size-scan-share: 32%;     /* scan column share of the row, between --size-scan-min and --size-scan */
+  --size-viewport: 100dvh;    /* capture screen min height (dynamic, keyboard-safe) */
+  --ratio-scan: 3 / 4;        /* reserved scan frame ratio (and sheet stand-ins) */
+
+  /* Tier 2: semantic aliases (roles, not values) */
+  --background: var(--paper);
+  --surface: var(--paper-lift);          /* form fields, read-only link field */
+  --surface-tint: var(--paper-sunk);     /* hover, pressed, search match */
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-note: var(--note-graphite);
+  --accent-solid: var(--accent);         /* primary fill. Muted blue-black ink; never the flag red */
+  --accent-solid-hover: var(--accent-deep);
+  --on-accent-solid: var(--on-accent);
+  --link: var(--accent);
+  --link-hover: var(--accent-deep);
+  --border: var(--rule);                 /* frame, legend, input, button, note line */
+  --border-strong: var(--ink-soft);      /* hover border (keeps hover off the 3.04:1 pair) */
+  --border-faint: var(--rule-faint);     /* table row separators only */
+  --border-error: var(--ink);            /* with --rule-firm; never red */
+  --focus: var(--focus-ring);
+
+  /* Tier 3: component tokens */
+  --button-height: var(--size-touch);
+  --button-height-lg: calc(var(--size-touch) + var(--space-3));
+  --button-pad-x: var(--space-5);
+  --button-radius: var(--radius-control);
+  --button-primary-bg: var(--accent-solid);
+  --button-primary-fg: var(--on-accent-solid);
+  --button-primary-border: var(--accent-solid);
+  --button-primary-bg-hover: var(--accent-solid-hover);
+  --button-primary-border-hover: var(--accent-solid-hover);
+  --button-secondary-bg: var(--background);
+  --button-secondary-fg: var(--text);
+  --button-secondary-border: var(--border);
+  --button-secondary-bg-hover: var(--surface-tint);
+  --button-secondary-border-hover: var(--border-strong);
+  --button-text-fg: var(--link);
+  --button-text-fg-hover: var(--link-hover);
+  --button-text-bg-hover: var(--surface-tint);
+  --button-disabled-bg: var(--background);
+  --button-disabled-fg: var(--text-muted);
+  --button-disabled-border: var(--border);
+
+  --field-bg: var(--surface);
+  --field-fg: var(--text);
+  --field-border: var(--border);
+  --field-border-hover: var(--border-strong);
+  --field-border-error: var(--border-error);
+  --field-placeholder: var(--text-muted);
+  --field-disabled-bg: var(--surface-tint);
+  --field-disabled-fg: var(--text-muted);
+
+  --flag-bg-hover: var(--surface-tint);
+  --flag-ring: var(--focus);
+
+  --note-rule: var(--border);
+  --note-fg: var(--text-note);
+  --note-meta: var(--text-muted);
+
+  --status-saved: var(--text);           /* "Saved", for about 4s, then --status-quiet */
+  --status-quiet: var(--text-muted);
+  --status-failed: var(--text);          /* with the firm ink rule */
+
+  --confirm-gap: var(--space-3);
+  --share-gap: var(--space-4);
+  --shell-pad-x: var(--space-4);
+}
+@media (min-width: 48rem) { :root { --shell-pad-x: var(--space-5); } }
+@media (min-width: 72rem) { :root { --shell-pad-x: var(--space-6); } }
+
+.flag {
+  color: var(--flag);
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--flag);
+  text-decoration-thickness: var(--flag-thickness);
+  text-underline-offset: var(--flag-offset);
+  text-decoration-skip-ink: none;
+}
+
+/* Letter archive, Phase 5 component CSS. Tokens only (DESIGN.md tiers 2 and 3).
+   No hex, px, rem, em or ch literals; the only literals in @media are the two named
+   breakpoints: pair 48rem, wide 72rem. Mobile-first (min-width only).
+   ".is-hover" and ".is-focus" mirror :hover and :focus-visible for the component sheet only;
+   production drops them. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-block-end: var(--space-8); }
+body {
+  margin: 0; background: var(--background); color: var(--text);
+  font: var(--weight-regular) var(--text-base)/var(--leading-ui) var(--font-sans);
+}
+h1, h2, h3, p { margin: 0; }
+:is(a, button, input, select, textarea, [tabindex]):is(:focus-visible, .is-focus) {
+  outline: var(--rule-firm) var(--rule-style) var(--focus);
+  outline-offset: var(--focus-offset);
+}
+a { color: var(--link); text-decoration: underline; text-decoration-thickness: var(--rule-hair); text-underline-offset: var(--space-1); }
+@media (hover: hover) { a:is(:hover, .is-hover) { color: var(--link-hover); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Headings: serif is the book voice (section and letter titles), sans elsewhere */
+.h-screen { font: var(--weight-strong) var(--text-2xl)/var(--leading-heading) var(--font-serif); }
+.h-letter { font: var(--weight-strong) var(--text-3xl)/var(--leading-heading) var(--font-serif); }
+@media (min-width: 48rem) { .h-letter { font-size: var(--text-4xl); } }
+
+/* Legend heading: the signature move */
+.legend {
+  display: flex; align-items: center; gap: var(--space-3);
+  margin: var(--space-7) 0 var(--space-5);
+  font: var(--weight-strong) var(--text-xl)/var(--leading-heading) var(--font-serif);
+}
+.legend::before, .legend::after { content: ""; border-top: var(--rule-hair) var(--rule-style) var(--border); }
+.legend::before { flex: 0 0 var(--space-5); }
+.legend::after { flex: 1 1 var(--space-5); min-width: var(--space-5); }
+
+/* Buttons */
+.btn {
+  --btn-bg: var(--button-secondary-bg); --btn-fg: var(--button-secondary-fg); --btn-border: var(--button-secondary-border);
+  --btn-bg-hover: var(--button-secondary-bg-hover); --btn-border-hover: var(--button-secondary-border-hover); --btn-fg-hover: var(--btn-fg);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: var(--button-height); padding: 0 var(--button-pad-x);
+  border: var(--rule-hair) var(--rule-style) var(--btn-border); border-radius: var(--button-radius);
+  background: var(--btn-bg); color: var(--btn-fg);
+  font: var(--weight-strong) var(--text-base)/var(--leading-ui) var(--font-sans);
+  text-decoration: none; cursor: pointer;
+  transition: background-color var(--motion-state) var(--motion-ease), border-color var(--motion-state) var(--motion-ease), color var(--motion-state) var(--motion-ease);
+}
+.btn--primary {
+  --btn-bg: var(--button-primary-bg); --btn-fg: var(--button-primary-fg); --btn-border: var(--button-primary-border);
+  --btn-bg-hover: var(--button-primary-bg-hover); --btn-border-hover: var(--button-primary-border-hover);
+}
+.btn--text {
+  --btn-bg: transparent; --btn-fg: var(--button-text-fg); --btn-border: transparent;
+  --btn-bg-hover: var(--button-text-bg-hover); --btn-border-hover: transparent; --btn-fg-hover: var(--button-text-fg-hover);
+  padding: 0 var(--space-3); font-weight: var(--weight-regular);
+  text-decoration: underline; text-decoration-thickness: var(--rule-hair); text-underline-offset: var(--space-1);
+}
+.btn--block { display: flex; width: 100%; }
+.btn--phone-block { display: flex; width: 100%; }
+@media (min-width: 48rem) { .btn--phone-block { display: inline-flex; width: auto; } }
+.btn--lg { min-height: var(--button-height-lg); font-size: var(--text-lg); }
+@media (hover: hover) {
+  .btn:not(:disabled, [aria-disabled="true"]):is(:hover, .is-hover) { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); color: var(--btn-fg-hover); }
+}
+.btn:not(:disabled, [aria-disabled="true"]):active { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); color: var(--btn-fg-hover); }
+.btn:is(:disabled, [aria-disabled="true"]) {
+  background: var(--button-disabled-bg); color: var(--button-disabled-fg); border-color: var(--button-disabled-border);
+  cursor: not-allowed; text-decoration: none;
+}
+.btn--text:is(:disabled, [aria-disabled="true"]) { border-color: transparent; }
+.note__actions .btn--text, .share__off .btn--text { margin-inline-start: calc(-1 * var(--space-3)); }
+.reason { margin-block-start: var(--space-2); font-size: var(--text-sm); color: var(--text-muted); }
+
+/* Form fields */
+.field { display: grid; gap: var(--space-2); margin-block-end: var(--space-4); }
+.field__label { font-weight: var(--weight-strong); color: var(--text); }
+.field__hint { font-size: var(--text-sm); color: var(--text-muted); }
+.field__error { font-size: var(--text-sm); color: var(--text); }
+.field__error b { font-weight: var(--weight-strong); }
+.input, .select, .textarea {
+  width: 100%; min-height: var(--button-height); padding: var(--space-3);
+  background: var(--field-bg); color: var(--field-fg);
+  border: var(--rule-hair) var(--rule-style) var(--field-border); border-radius: var(--radius-control);
+  font: var(--weight-regular) var(--text-base)/var(--leading-ui) var(--font-sans);
+  scroll-margin-block: var(--space-8);
+  transition: border-color var(--motion-state) var(--motion-ease);
+}
+.input::placeholder, .textarea::placeholder { color: var(--field-placeholder); opacity: 1; }
+@media (hover: hover) { :is(.input, .select, .textarea):not(:disabled):is(:hover, .is-hover) { border-color: var(--field-border-hover); } }
+:is(.input, .select, .textarea):disabled { background: var(--field-disabled-bg); color: var(--field-disabled-fg); cursor: not-allowed; }
+.field--error :is(.input, .select, .textarea) {
+  border-width: var(--rule-firm); border-color: var(--field-border-error);
+  padding: calc(var(--space-3) - var(--rule-firm) + var(--rule-hair));
+}
+.textarea { resize: vertical; }
+.textarea--reading {
+  min-height: var(--size-editor-min);
+  font: var(--weight-regular) var(--text-reading)/var(--leading-reading) var(--font-serif);
+}
+
+/* Messages and status lines */
+.msg { padding-inline-start: var(--space-3); font-size: var(--text-sm); color: var(--text); }
+.msg--error { border-inline-start: var(--rule-firm) var(--rule-style) var(--border-error); }
+.msg--error b { font-weight: var(--weight-strong); }
+.status { font: var(--weight-regular) var(--text-sm)/var(--leading-ui) var(--font-sans); color: var(--text-muted); }
+.status--draft { color: var(--status-draft); }
+.status--reviewed { color: var(--status-reviewed); font-weight: var(--weight-strong); }
+.status--none, .status--saving, .status--shared { color: var(--status-saving); }
+.status--saved { color: var(--status-saved); transition: color var(--motion-state) var(--motion-ease); }
+.status--saved.is-quiet { color: var(--status-quiet); }
+.status--failed { color: var(--status-failed); padding-inline-start: var(--space-3); border-inline-start: var(--rule-firm) var(--rule-style) var(--border-error); }
+.status--failed b { font-weight: var(--weight-strong); }
+.status--xs { font-size: var(--text-xs); }
+
+/* Flagged word (the base .flag is the Phase 4 style) */
+.flag--owner { cursor: pointer; border-radius: var(--radius-control); }
+@media (hover: hover) { .flag--owner:is(:hover, .is-hover) { background: var(--flag-bg-hover); } }
+.flag--owner:is(:focus-visible, .is-focus, [aria-pressed="true"]) { outline: var(--rule-firm) var(--rule-style) var(--flag-ring); outline-offset: var(--rule-hair); }
+.flag-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-block-start: var(--space-2); }
+.flag-bar__word { font: var(--weight-regular) var(--text-reading)/var(--leading-ui) var(--font-serif); }
+
+/* Note with attribution */
+.note { margin: 0 0 var(--space-5); padding-inline-start: var(--space-4); border-inline-start: var(--rule-hair) var(--rule-style) var(--note-rule); }
+.note__text { font: italic var(--weight-regular) var(--text-sm)/var(--leading-note) var(--font-serif); color: var(--note-fg); }
+.note__meta { margin-block-start: var(--space-2); font: var(--weight-regular) var(--text-xs)/var(--leading-ui) var(--font-sans); color: var(--note-meta); }
+.note__actions { margin-block-start: var(--space-1); }
+.notes-empty { color: var(--text-muted); }
+
+/* Inline confirm */
+.confirm { display: grid; gap: var(--confirm-gap); }
+.confirm__q { color: var(--text); }
+.confirm__actions { display: flex; flex-wrap: wrap; gap: var(--confirm-gap); }
+.confirm__actions .btn { flex: 1 1 100%; }
+@media (min-width: 48rem) { .confirm__actions .btn { flex: 0 0 auto; } }
+
+/* Share-link controls */
+.share { display: grid; gap: var(--share-gap); }
+.share__row { display: grid; gap: var(--space-3); }
+.share__off { margin-block-start: var(--space-6); }
+@media (min-width: 48rem) { .share__row { grid-template-columns: 1fr auto; align-items: center; } }
+
+/* Scan frame and the page row (margin track) */
+.scan-ph { aspect-ratio: var(--ratio-scan); }
+.scan { display: block; border: var(--rule-hair) var(--rule-style) var(--border); border-radius: var(--radius-none); background: none; }
+.scan > * { display: block; width: 100%; }
+.page-row { display: grid; gap: var(--space-4); margin-block-end: var(--space-7); }
+.page-row__track { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font: var(--weight-regular) var(--text-xs)/var(--leading-ui) var(--font-sans); color: var(--text-muted); }
+.page-row__text { font: var(--weight-regular) var(--text-reading)/var(--leading-reading) var(--font-serif); max-width: var(--measure-reading); }
+.page-row__text p + p { margin-block-start: var(--space-4); }
+@media (min-width: 48rem) {
+  .page-row { grid-template-columns: clamp(var(--size-scan-min), var(--size-scan-share), var(--size-scan)) minmax(0, 1fr); column-gap: var(--space-5); }
+  .page-row__track { grid-column: 1 / -1; }
+  .page-row__text { padding-inline-start: var(--space-5); border-inline-start: var(--rule-hair) var(--rule-style) var(--border); }
+}
+@media (min-width: 72rem) {
+  .page-row { grid-template-columns: clamp(var(--size-scan-min), var(--size-scan-share), var(--size-scan)) minmax(0, 1fr) var(--size-track); }
+  .page-row__track { grid-column: 3; grid-row: 1; flex-direction: column; align-content: start; }
+}
+mark { background: var(--surface-tint); color: var(--text); font-weight: var(--weight-strong); }
+
+/* Shells */
+.shell {
+  max-width: var(--size-page); margin-inline: auto;
+  padding: var(--space-6) max(var(--shell-pad-x), env(safe-area-inset-right)) max(var(--space-8), env(safe-area-inset-bottom)) max(var(--shell-pad-x), env(safe-area-inset-left));
+}
+@media (min-width: 72rem) { .shell { padding-block-start: var(--space-8); } }
+.shell > * + * { margin-block-start: var(--space-4); }
+.shell .notes { max-width: var(--measure-reading); }
+.nav { display: flex; align-items: center; gap: var(--space-1); }
+.nav a { display: inline-flex; align-items: center; min-height: var(--size-touch); padding: 0 var(--space-3); color: var(--link); }
+.nav .brand { margin-inline-end: auto; padding-inline-start: 0; color: var(--text); font-weight: var(--weight-strong); text-decoration: none; }
+.nav [aria-current="page"] { font-weight: var(--weight-strong); }
+.sr-only { position: absolute; opacity: 0; width: var(--space-1); height: var(--space-1); overflow: hidden; white-space: nowrap; }
+.file-btn { position: relative; }
+.file-btn:is(.is-focus, :has(input:focus-visible)) { outline: var(--rule-firm) var(--rule-style) var(--focus); outline-offset: var(--focus-offset); }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.table th { text-align: start; font-weight: var(--weight-strong); padding: var(--space-3) var(--space-3) var(--space-3) 0; }
+.table td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-top: var(--rule-hair) var(--rule-style) var(--border-faint); }
+
+/* Capture variant: same tokens, layout only */
+.capture {
+  min-height: var(--size-viewport); display: grid; align-content: start; gap: var(--space-5);
+  max-width: var(--size-form); margin-inline: auto;
+  padding: var(--space-5) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-5), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+}
+.capture h1 { font: var(--weight-strong) var(--text-2xl)/var(--leading-heading) var(--font-sans); }
+.capture .btn { width: 100%; min-height: var(--button-height-lg); font-size: var(--text-lg); }
+
+
+/* page-level layout only; tokens only, no literals except the two named breakpoints */
+.layout{display:grid;gap:var(--space-4)}
+.layout>*{margin:0}
+.track{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-4);font:var(--weight-regular) var(--text-xs)/var(--leading-ui) var(--font-sans);color:var(--text-muted)}
+@media (min-width:72rem){
+  .layout{grid-template-columns:minmax(0,1fr) var(--size-track);column-gap:var(--space-5);grid-template-areas:"h t" "b t";align-items:start}
+  .layout>h1{grid-area:h}.layout>.body{grid-area:b}
+  .layout>.track{grid-area:t;flex-direction:column;align-content:start;padding-block-start:var(--space-2)}
+}
+.nav{margin-block-end:var(--space-6)}
+.shell>.nav+*{margin-block-start:0}
+.lede{max-width:var(--measure-reading);color:var(--text-muted)}
+.search{display:grid;gap:var(--space-3);margin-block-end:var(--space-4)}
+.search .field{margin:0}
+@media (min-width:48rem){.search{grid-template-columns:2fr 1fr 1fr auto auto;align-items:end}}
+.search .btn--primary{width:100%}
+@media (min-width:48rem){.search .btn--primary{width:auto}}
+.table a{overflow-wrap:anywhere}
+.table .snippet{color:var(--text);max-width:var(--measure-reading)}
+.table .none{color:var(--text-muted)}
+.table td,.table th{vertical-align:top}
+.table .marker{display:block}
+.confirm-row td{border-top:0;padding-block-start:0}
+.confirm-row .confirm{padding-inline-start:var(--space-4);border-inline-start:var(--rule-hair) var(--rule-style) var(--border);max-width:var(--measure-reading)}
+@media (max-width:47.99rem){
+  .table thead{position:absolute;opacity:0;width:var(--space-1);height:var(--space-1);overflow:hidden}
+  .table,.table tbody,.table tr,.table td{display:block}
+  .table tr{padding-block:var(--space-4);border-top:var(--rule-hair) var(--rule-style) var(--border-faint)}
+  .table td{border:0;padding:0 0 var(--space-1)}
+  .table td.fn{font-size:var(--text-base);font-weight:var(--weight-strong)}
+  .table tr.confirm-row{border-top:0;padding-block-start:0}
+  .table .btn--text{margin-inline-start:calc(-1 * var(--space-3))}
+}
+.empty{display:grid;gap:var(--space-4);justify-items:start;max-width:var(--measure-reading)}
+.empty p{font:var(--weight-regular) var(--text-lg)/var(--leading-reading) var(--font-serif)}
+.formcol{max-width:var(--size-form)}
+.fileline{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
+.pair{display:grid;gap:var(--space-4)}
+@media (min-width:48rem){.pair{grid-template-columns:1fr 1fr}}
+.phone{display:grid;gap:var(--space-4);max-width:var(--size-form)}
+.qr{width:calc(var(--size-touch) * 3);height:calc(var(--size-touch) * 3);color:var(--ink);display:block}
+.phonelink{font-size:var(--text-sm);overflow-wrap:anywhere}
+.scan-ph{display:flex;align-items:center;justify-content:center;background:var(--surface-tint);color:var(--text-muted);font-size:var(--text-xs)}
+.review .legend{margin-block-start:var(--space-6)}
+.review .legend.first{margin-block-start:var(--space-7)}
+.ok{border-inline-start:var(--rule-hair) var(--rule-style) var(--border);padding-inline-start:var(--space-3);color:var(--text)}
+.go{margin-block-start:var(--space-5)}
+
+</style>
+</head>
+<body>
+<div class="shell">
+<nav class="nav" aria-label="Main"><a class="brand" href="#">Letter Archive</a><a href="#">Upload</a><a href="#">Log Out</a></nav>
+<div class="layout">
+<h1 class="h-screen">Letters</h1>
+<p class="track"><span>5 letters</span><span>1 shared</span><span>Last added Dec 9, 2026</span></p>
+<div class="body">
+<h2 class="legend" style="margin-top:var(--space-5)">Your letters</h2>
+<form class="search" role="search" aria-label="Search letters">
+<div class="field"><label class="field__label" for="q">Search</label><input class="input" id="q" type="search" placeholder="Words in a letter"></div>
+<div class="field"><label class="field__label" for="d">Date</label><input class="input" id="d" type="text" placeholder="Year or Mar 1944"></div>
+<div class="field"><label class="field__label" for="t">Tag</label><select class="select" id="t"><option>All tags</option><option>family</option><option>holiday</option><option>recipes</option><option>war years</option></select></div>
+<button class="btn btn--primary" type="submit">Search</button><button class="btn btn--text" type="reset">Reset</button></form>
+<table class="table"><thead><tr><th>Letter</th><th>From and to</th><th>Date</th><th>Status</th><th>Tags</th><th>Snippet</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody><tr><td class="fn"><a href="#">ruth-to-edwin-1944-03.pdf</a></td><td>Ruth Calloway to Edwin Calloway</td><td>Mar 14, 1944</td><td><span class="status status--reviewed">Reviewed</span><span class="status status--shared marker">Shared</span></td><td class="status">family</td><td><span class="snippet">&hellip;the garden is coming up well, and Mother sends her love. We had the Hendersons to supper on Sunday&hellip;</span></td><td></td></tr><tr class="confirm-row"><td colspan="7"><div class="confirm" role="group" aria-label="Confirm delete"><p class="confirm__q">Delete this letter, its pages and its notes? It can't be undone. Its link will stop working.</p><div class="confirm__actions"><button class="btn" type="button">Yes, delete</button><button class="btn btn--primary" type="button" autofocus>Keep</button></div></div></td></tr><tr><td class="fn"><a href="#">edwin-to-ruth-1944-04.pdf</a></td><td>Edwin Calloway to Ruth Calloway</td><td>Apr 2, 1944</td><td><span class="status status--draft">Draft</span></td><td class="status">war years</td><td><span class="snippet">&hellip;the crossing was long but quiet. I have kept your last letter folded in my breast pocket&hellip;</span></td><td><button class="btn btn--text" type="button">Delete</button></td></tr><tr><td class="fn"><a href="#">marta-to-ruth-1951-11.pdf</a></td><td>Aunt Marta to Ruth Calloway</td><td>Nov 20, 1951</td><td><span class="status status--draft">Draft</span></td><td class="status">family</td><td><span class="none">Not transcribed yet</span></td><td><button class="btn btn--text" type="button">Delete</button></td></tr><tr><td class="fn"><a href="#">ruth-to-helen-1958-06.pdf</a></td><td>Ruth Calloway to Helen Calloway</td><td>Jun 5, 1958</td><td><span class="status status--reviewed">Reviewed</span></td><td class="status">family, recipes</td><td><span class="snippet">&hellip;enclosed is the receipt for the plum cake you asked about. Use less sugar than it says&hellip;</span></td><td><button class="btn btn--text" type="button">Delete</button></td></tr><tr><td class="fn"><a href="#">helen-to-ruth-1962-12.pdf</a></td><td>Helen Calloway to Ruth Calloway</td><td>Dec 24, 1962</td><td><span class="status status--draft">Draft</span></td><td class="status">holiday</td><td><span class="snippet">Dear Mother, the snow came early this year and the children have not left the window since&hellip;</span></td><td><button class="btn btn--text" type="button">Delete</button></td></tr></tbody></table>
+</div></div>
+</div>
+</body>
+</html>
