@@ -9,7 +9,28 @@ function debounce(func, delay = 500) {
       }, delay);
     };
   }
-async function autoSave(inputevent){
+async function autoSaveStatus(inputevent){
+    const letterId = document.querySelector('[name = "id"]');
+    
+    try{
+        const response = await fetch('/autosave-status', {
+            method: 'POST', 
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({ letter: letterId.value, status:  inputevent.target.value})
+        })
+        if (!response.ok){
+            throw new Error(`Response status: ${response.status}`);
+        }
+        const result = await response.json();
+        console.log('Status saved:', result.status);
+        } catch (error) {
+            console.error(error.message);
+        }
+}
+async function autoSaveDescription(inputevent){
     console.log(inputevent.target)
     console.log(inputevent.target.value)
     console.log(inputevent.target.name)
@@ -43,13 +64,19 @@ async function autoSave(inputevent){
      
     // console.log(textarea.data)
 
-const debouncedSave = debounce(autoSave)
+// const debouncedSaveDescription = debounce(autoSaveDescription)
 document.addEventListener('DOMContentLoaded', function() {
     const textareas = document.querySelectorAll("textarea");
+    const status = document.querySelector('[name = "status"]');
+    console.log(status);
     console.log(textareas)
     if (textareas) {
-        textareas.forEach((textarea) => textarea.addEventListener('input', debounce(autoSave)) )    
+        textareas.forEach((textarea) => textarea.addEventListener('input', debounce(autoSaveDescription)) )    
     }
+    if (status){
+        status.addEventListener('change', autoSaveStatus)
+    }
+    
     });
 
     

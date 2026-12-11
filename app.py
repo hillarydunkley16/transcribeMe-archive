@@ -413,7 +413,6 @@ def autosave():
     2. page id missing or not a valid number
     3. transcription missing
     4. page not found, or not yours
-
     """
     print("IN AUTOSAVE")
     
@@ -447,7 +446,36 @@ def autosave():
         db.session.rollback()
         # Handle or log the error
         raise
-        
+@app.route("/autosave-status", methods = ["POST"])
+@login_required
+def autosave_status():
+    """Save a letter's status (draft or reviewed) as soon as it is changed on the details page.
+    400: no JSON body, a missing or invalid letter id, or a status that is not allowed.
+    404: no such letter, or it belongs to someone else."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        abort(400)
+    try:
+        letter_id = int(data.get("letter"))
+    except (TypeError, ValueError):
+        abort(400)
+    status = data.get("status")
+    if status not in ("draft", "reviewed"):
+        abort(400)
+
+    letter = db.session.execute(db.select(Letter).filter_by(id=letter_id, owner_id=session["user_id"])).scalars().first()
+    if letter is None:
+        abort(404)
+
+    letter.status = status
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+    return jsonify(status=status)
+
+
 @app.route("/draft", methods=["POST"])
 @login_required
 def draft():
