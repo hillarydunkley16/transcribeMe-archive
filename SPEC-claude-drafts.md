@@ -191,16 +191,16 @@ Do not delete or weaken the existing tests. The tests must leave the real `trans
 
 ## Success Criteria
 
-- [ ] With a key set, each page on the details page has a **Generate draft** button, disabled with a reason on reviewed letters; with no key, no button is shown
-- [ ] After a draft, "Draft from Claude, please check" shows under the box and clears when the user edits it
-- [ ] Clicking it on an empty page in a draft letter fills the box with Claude's text and the text survives a reload and is found by search
-- [ ] The prompt keeps original spelling and line breaks, and uses `[illegible]` and `[word?]`, shown in a manual check on at least one real sample page
-- [ ] A reviewed letter or a page with text can never be changed through `/draft`, proven by tests where the client is not called
-- [ ] Text typed while a draft is loading is kept
-- [ ] Every failure in the table shows its message and leaves the page unchanged
-- [ ] `ANTHROPIC_API_KEY` appears nowhere in `static/`, `templates/`, responses or git history
-- [ ] `eval/RESULTS.md` has CER and WER for both Haiku and Sonnet on five pages, and the chosen default model is stated
-- [ ] The full test suite passes and the real database and uploads are untouched
+- [x] With a key set, each page on the details page has a **Generate draft** button, disabled with a reason on reviewed letters; with no key, no button is shown
+- [x] After a draft, "Draft from Claude, please check" shows under the box and clears when the user edits it
+- [x] Clicking it on an empty page in a draft letter fills the box with Claude's text and the text survives a reload and is found by search
+- [x] The prompt keeps original spelling and line breaks, and uses `[illegible]` and `[word?]`, shown in a manual check on at least one real sample page
+- [x] A reviewed letter or a page with text can never be changed through `/draft`, proven by tests where the client is not called
+- [x] Text typed while a draft is loading is kept
+- [x] Every failure in the table shows its message and leaves the page unchanged
+- [x] `ANTHROPIC_API_KEY` appears nowhere in `static/`, `templates/`, responses or git history
+- [x] `eval/RESULTS.md` has CER and WER for both Haiku and Sonnet on five pages, and the chosen default model is stated
+- [x] The full test suite passes and the real database and uploads are untouched
 
 ## Open Questions
 

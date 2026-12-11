@@ -103,14 +103,35 @@ Notes:
 
 ### v2.0: Claude drafts
 
-- [ ] "Generate draft" button for each page
-- [ ] Keep original spelling and line breaks
-- [ ] Mark unreadable words `[illegible]`, uncertain ones `[word?]` and crossed-out text `~~text~~`
-- [ ] Never overwrite reviewed text
-- [ ] Show a clear message if the call fails
-- [ ] Compare Haiku and Sonnet on five sample pages against manual transcriptions
+- [x] "Generate draft" button for each page
+- [x] Keep original spelling and line breaks
+- [x] Mark unreadable words `[illegible]`, uncertain ones `[word?]` and crossed-out text `~~text~~`
+- [x] Never overwrite reviewed text
+- [x] Show a clear message if the call fails
+- [x] Compare Haiku and Sonnet on five sample pages against manual transcriptions
 
 **Done when:** a draft appears for review and there are error results for both models.
+
+#### Setting up Claude drafts
+
+1. Copy `.env.example` to `.env` and put your key in `ANTHROPIC_API_KEY`. `.env` is gitignored. Without a key the Generate draft button is hidden.
+2. Optional: set `CLAUDE_DRAFT_MODEL` to change the model. The default is `claude-sonnet-5-5`.
+3. Run the app and open a letter. Click **Generate draft** under a page. It only fills an empty page in a letter that is still a draft, and a note says "Draft from Claude, please check" until you edit it. The note is not remembered after a reload.
+
+The model gets one page image and these rules: keep the original spelling and line breaks, write `[illegible]` for unreadable words, `[word?]` for uncertain ones and `~~text~~` for crossed-out text. The reply must sit inside `<transcription>` tags and only that part is kept, so any commentary from the model is dropped.
+
+#### Haiku vs Sonnet
+
+Five pages of my own handwritten notes, scored against my manual transcriptions (`eval/RESULTS.md`). Lower is better.
+
+| Model | Mean character error | Mean word error |
+|---|---|---|
+| Haiku (`claude-haiku-5-5`) | 37.7% | 41.0% |
+| Sonnet (`claude-sonnet-5-5`) | 9.2% | 7.7% |
+
+Sonnet was better or equal on every page, so it is the default. Haiku was close on three pages but did badly on two. On one of those it transcribed clipped text from the edge of the neighbouring page that Sonnet ignored. Five pages is a small sample, and the sample pages and transcriptions are not in the repository because they are personal notes.
+
+To rerun: put page images in `eval/pages/` and transcriptions in `eval/truth/` (same file name, `.txt`), then run `.venv/bin/python scripts/compare_models.py --models claude-haiku-5-5 claude-sonnet-5-5`.
 
 ### v2.1: Stretch
 

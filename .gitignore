@@ -3,6 +3,9 @@
 instance/
 *.db
 uploads/
+# Personal sample pages and transcriptions for the model comparison (eval/RESULTS.md is kept)
+eval/pages/
+eval/truth/
 flask_session/
 
 # Tooling

@@ -25,8 +25,8 @@
   - Acceptance: `eval/RESULTS.md` has rows for both Haiku and Sonnet, winner named
   - Verify: file exists with both models and five pages each
   - Files: eval/pages/*, eval/truth/*, eval/RESULTS.md
-- [ ] T7: README and defaults
+- [x] T7: README and defaults
   - Acceptance: v2.0 checklist ticked, setup note for `ANTHROPIC_API_KEY` and `CLAUDE_DRAFT_MODEL`, default model set to the winner, `.env.example` added without a real key
   - Verify: full suite; read-through
   - Files: README.md, .env.example
-- [ ] Checkpoint: complete (every success criterion in the spec ticked)
+- [x] Checkpoint: complete (every success criterion in the spec ticked)
