@@ -6,7 +6,7 @@
 **Research doc:** .design-foundations/research/2026-12-10-letter-archive.md (confirmed 2026-12-11)
 **Status:** in-progress
 **Started:** 2026-12-11
-**Current Phase:** 2
+**Current Phase:** 3
 **Workspace:** worktree .claude/worktrees/letter-archive on feature/letter-archive
 
 ## Context
@@ -228,3 +228,10 @@ Gates: JOURNEY.md page specs before any Design phase; DESIGN.md locked before Ph
 - [x] Committed
 Commit: see git log
 Summary: JOURNEY.md now has Job, Journey and IA sections covering 8 existing screens, 4 new screens and the layout wrapper; Phase 2 turns them into page specs and must resolve the note-failure state, the bad-link next step, and gaps found in the current app (no back link on details, apology dead end, login without register link, delete via browser confirm()).
+
+### Phase 2: Flows and page specs (Gate: Standard)
+- [x] BUILD: Discovery + design + production complete (3 fix rounds after review)
+- [x] REVIEW: PASS on attempt 4 (attempts 1-3 FAILED on the revoked-link edge case and a zero-page state; the user approved a fourth round after the 3-attempt limit)
+- [x] Committed
+Commit: see git log
+Summary: JOURNEY.md now has Flows F1-F4 and Page specs for all 12 screens plus the layout wrapper; one rule covers every request on a turned-off or unknown link. Carried to later phases as notes: set one laptop breakpoint (720px vs 768px appear), flag-clearing behavior is undecided, the owner editor needs inline flags or a "Words to check" fallback, flags depend on per-word confidence the app does not store, confirm-label wording ("Turn off / Keep" vs "Yes, turn off") needs one form, note text is 15px with 13px attribution.
