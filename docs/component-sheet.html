@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content"><meta name="robots" content="noindex">
+<title>Letter archive: component sheet</title>
+<link rel="stylesheet" href="../static/css/tokens.css">
+<link rel="stylesheet" href="../static/css/components.css">
+<style>
+/* Sheet-only layout. Components come from the shipped CSS above. */
+/* Component sheet only. Tokens only, like components.css. */
+.sheet { max-width: var(--size-page); margin-inline: auto; padding: var(--space-5) var(--shell-pad-x) var(--space-8); }
+.sheet > section { margin-block-end: var(--space-7); }
+.sheet > h1 { font: var(--weight-strong) var(--text-2xl)/var(--leading-heading) var(--font-serif); }
+.sheet .lede { color: var(--text-muted); margin-block: var(--space-2) var(--space-5); max-width: var(--measure-reading); }
+.grid { display: grid; gap: var(--space-5); }
+@media (min-width: 48rem) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.spec { display: grid; gap: var(--space-2); align-content: start; min-width: 0; }
+.spec__label { font: var(--weight-regular) var(--text-xs)/var(--leading-ui) var(--font-sans); color: var(--text-muted); }
+.sw { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.sw span { display: block; min-width: var(--size-touch); padding: var(--space-3); border: var(--rule-hair) var(--rule-style) var(--border); font-size: var(--text-xs); }
+.sw .s-bg { background: var(--background); } .sw .s-surface { background: var(--surface); } .sw .s-tint { background: var(--surface-tint); }
+.sw .s-accent { background: var(--accent-solid); color: var(--on-accent-solid); }
+.ph-light { aspect-ratio: var(--ratio-scan); background: var(--surface); }
+.ph-dark { aspect-ratio: var(--ratio-scan); background: var(--text); }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.stack > * + * { margin-block-start: var(--space-3); }
+.frame { padding-block-start: var(--space-3); }
+#capture-screen .capture { min-height: 0; padding-inline: 0; }
+.spec > .btn { justify-self: start; }
+.frame > * + * { margin-block-start: var(--space-3); }
+
+</style></head><body>
+<main class="sheet">
+<h1>Letter archive: component sheet (Phase 5)</h1>
+<p class="lede">Every component in each state, from DESIGN.md tokens only. Hover and focus are forced with mirror classes. Fonts are the Georgia and Arial fallbacks (Literata and Source Sans 3 are not installed here).</p>
+
+<section id="tokens">
+<h2 class="legend">Semantic tier</h2>
+<div class="sw"><span class="s-bg">--background</span><span class="s-surface">--surface</span><span class="s-tint">--surface-tint</span><span class="s-accent">--accent-solid</span><span>--text</span><span class="status status--none">--text-muted</span><span class="note__text">--text-note</span></div>
+</section>
+
+<section id="buttons">
+<h2 class="legend">Buttons</h2>
+<div class="grid grid--3">
+<div class="spec"><span class="spec__label">primary: default</span><button class="btn btn--primary" type="button">Update details</button></div>
+<div class="spec"><span class="spec__label">primary: hover</span><button class="btn btn--primary is-hover" type="button">Update details</button></div>
+<div class="spec"><span class="spec__label">primary: focus</span><button class="btn btn--primary is-focus" type="button">Update details</button></div>
+<div class="spec"><span class="spec__label">primary: disabled, with reason</span><div><button class="btn btn--primary" type="button" disabled aria-disabled="true" aria-describedby="r1">Create link</button><p class="reason" id="r1">Add at least one page before sharing.</p></div></div>
+<div class="spec"><span class="spec__label">primary: loading</span><button class="btn btn--primary" type="button" disabled aria-disabled="true" aria-busy="true">Adding</button></div>
+<div class="spec"><span class="spec__label">primary: pressed = hover look</span><button class="btn btn--primary is-hover" type="button">Add note</button></div>
+<div class="spec"><span class="spec__label">secondary: default</span><button class="btn" type="button">Copy link</button></div>
+<div class="spec"><span class="spec__label">secondary: hover</span><button class="btn is-hover" type="button">Copy link</button></div>
+<div class="spec"><span class="spec__label">secondary: focus</span><button class="btn is-focus" type="button">Copy link</button></div>
+<div class="spec"><span class="spec__label">secondary: disabled</span><button class="btn" type="button" disabled aria-disabled="true">Next uncertain word</button></div>
+<div class="spec"><span class="spec__label">text: default</span><button class="btn btn--text" type="button">Remove</button></div>
+<div class="spec"><span class="spec__label">text: hover</span><button class="btn btn--text is-hover" type="button">Remove</button></div>
+<div class="spec"><span class="spec__label">text: focus</span><button class="btn btn--text is-focus" type="button">Remove</button></div>
+<div class="spec"><span class="spec__label">text: disabled</span><button class="btn btn--text" type="button" disabled aria-disabled="true">Remove</button></div>
+<div class="spec"><span class="spec__label">file button: default</span><label class="btn file-btn" for="fb1">Take a photo<input class="sr-only" id="fb1" type="file" accept="image/*"></label></div>
+<div class="spec"><span class="spec__label">file button: hover</span><label class="btn file-btn is-hover" for="fb2">Take a photo<input class="sr-only" id="fb2" type="file" accept="image/*"></label></div>
+<div class="spec"><span class="spec__label">file button: focus (input focused)</span><label class="btn file-btn is-focus" for="fb3">Take a photo<input class="sr-only" id="fb3" type="file" accept="image/*"></label></div>
+<div class="spec"><span class="spec__label">file button: disabled, with reason</span><div><label class="btn file-btn" for="fb4" aria-disabled="true">Take a photo<input class="sr-only" id="fb4" type="file" accept="image/*" disabled aria-describedby="r4"></label><p class="reason" id="r4">The code has expired. Make a new one on the computer.</p></div></div>
+</div>
+</section>
+
+<section id="fields">
+<h2 class="legend">Form fields</h2>
+<div class="grid">
+<div class="field"><label class="field__label" for="f1">Sender</label><input class="input" id="f1" value="Margaret"><span class="spec__label">default</span></div>
+<div class="field"><label class="field__label" for="f2">Sender</label><input class="input is-hover" id="f2" value="Margaret"><span class="spec__label">hover</span></div>
+<div class="field"><label class="field__label" for="f3">Sender</label><input class="input is-focus" id="f3" value="Margaret"><span class="spec__label">focus</span></div>
+<div class="field"><label class="field__label" for="f4">Sender</label><input class="input" id="f4" placeholder="Who wrote it?"><span class="spec__label">placeholder (hint only)</span></div>
+<div class="field"><label class="field__label" for="f5">Date</label><input class="input" id="f5" value="1944-03-02" disabled aria-describedby="h5"><span class="field__hint" id="h5">Set after the letter is reviewed.</span><span class="spec__label">disabled, with reason</span></div>
+<div class="field field--error"><label class="field__label" for="f6">Add a note</label><textarea class="textarea" id="f6" aria-invalid="true" aria-describedby="e6" rows="2"></textarea><span class="field__error" id="e6"><b>Error:</b> write a note first, then press Add note.</span><span class="spec__label">error</span></div>
+<div class="field"><label class="field__label" for="f7">Your name</label><input class="input" id="f7" value="Aunt Jo"><span class="field__hint">Posting as Aunt Jo. Not you?</span><span class="spec__label">remembered name variant</span></div>
+<div class="field"><label class="field__label" for="f8">Link</label><input class="input" id="f8" readonly value="https://example.org/s/Xk3pQ9"><span class="spec__label">read-only (share link, selects all on focus)</span></div>
+<div class="field"><label class="field__label" for="f9">Transcription</label><textarea class="textarea textarea--reading" id="f9" rows="3" placeholder="Not transcribed yet"></textarea><span class="spec__label">transcription editor: empty</span></div>
+</div>
+</section>
+
+<section id="flag">
+<h2 class="legend">Flagged word</h2>
+<div class="grid">
+<div class="spec"><span class="spec__label">relative: static (screen 9)</span><p class="page-row__text">We reached <span class="flag">Ballarat</span> on the second day and <span class="flag">Ellen</span> met us.</p></div>
+<div class="spec"><span class="spec__label">owner: default, hover, selected, cleared</span><p class="page-row__text">We reached <span class="flag flag--owner" tabindex="0">Ballarat</span>, then <span class="flag flag--owner is-hover" tabindex="0">Ellen</span> and <span class="flag flag--owner" tabindex="0" aria-pressed="true">Tom</span> met us; <span>Coburg</span> was checked.</p></div>
+<div class="spec"><span class="spec__label">owner: flag bar (opens when a word is selected; no hover needed)</span><div class="flag-bar"><span class="flag-bar__word">Tom</span><button class="btn" type="button">Mark checked</button><button class="btn" type="button">Next uncertain word</button></div><p class="status status--saved">Word checked. 2 uncertain words left.</p></div>
+<div class="spec"><span class="spec__label">key (screen 9, once)</span><p class="status">Words with a wavy underline, like <span class="flag">this</span>, are ones the software was unsure of.</p></div>
+</div>
+</section>
+
+<section id="note">
+<h2 class="legend">Notes</h2>
+<div class="grid">
+<div class="spec"><span class="spec__label">default (relative)</span><div class="note"><p class="note__text">Ellen was my grandmother's sister. The farm was sold in 1951.</p><p class="note__meta">Aunt Jo, 3 Dec 2026</p></div></div>
+<div class="spec"><span class="spec__label">owner: Remove always visible (touch-safe)</span><div class="note"><p class="note__text">Ellen was my grandmother's sister.</p><p class="note__meta">Aunt Jo, 3 Dec 2026</p><div class="note__actions"><button class="btn btn--text" type="button">Remove</button></div></div></div>
+<div class="spec"><span class="spec__label">owner: remove confirm</span><div class="note"><p class="note__text">Ellen was my grandmother's sister.</p><p class="note__meta">Aunt Jo, 3 Dec 2026</p><div class="confirm" role="group" aria-label="Remove this note"><p class="confirm__q">Remove this note? It can't be undone.</p><div class="confirm__actions"><button class="btn" type="button">Yes, remove</button><button class="btn btn--primary is-focus" type="button">Keep</button></div></div></div></div>
+<div class="spec"><span class="spec__label">owner: remove failed</span><div class="note"><p class="note__text">Ellen was my grandmother's sister.</p><p class="note__meta">Aunt Jo, 3 Dec 2026</p><p class="msg msg--error"><b>Error:</b> couldn't remove this note. Try again.</p><div class="note__actions"><button class="btn btn--text" type="button">Remove</button></div></div></div>
+<div class="spec"><span class="spec__label">empty</span><p class="notes-empty">No notes yet.</p></div>
+</div>
+</section>
+
+<section id="status">
+<h2 class="legend">Status line, one per value</h2>
+<div class="grid grid--3">
+<div class="spec"><span class="spec__label">Draft</span><p class="status status--draft">Transcribed by software; not yet checked</p></div>
+<div class="spec"><span class="spec__label">Reviewed</span><p class="status status--reviewed">Checked by the owner</p></div>
+<div class="spec"><span class="spec__label">Not transcribed yet</span><p class="status status--none">Not transcribed yet</p></div>
+<div class="spec"><span class="spec__label">Saving</span><p class="status status--saving" role="status">Saving</p></div>
+<div class="spec"><span class="spec__label">Saved (first 4s)</span><p class="status status--saved" role="status">Saved</p></div>
+<div class="spec"><span class="spec__label">Saved (quiet)</span><p class="status status--saved is-quiet">Saved</p></div>
+<div class="spec"><span class="spec__label">Not saved</span><p class="status status--failed" role="alert"><b>Not saved.</b> Your text is still here. Keep typing, or try again.</p></div>
+<div class="spec"><span class="spec__label">Shared</span><p class="status status--shared status--xs">Shared</p></div>
+<div class="spec"><span class="spec__label">search match</span><p>A walk to <mark>Ballarat</mark> and back.</p></div>
+</div>
+</section>
+
+<section id="confirm">
+<h2 class="legend">Inline confirm</h2>
+<div class="grid"><div class="spec"><span class="spec__label">live, from confirm.js (press Delete; Escape or Keep restores it)</span><form data-confirm-question="Delete this letter, its pages and its notes? It can't be undone." data-confirm-verb="delete" data-confirm-working="Deleting" onsubmit="return false"><button type="submit" class="btn btn--text" data-confirm-trigger>Delete</button></form></div></div>
+<div class="grid">
+<div class="spec"><span class="spec__label">trigger</span><div><button class="btn btn--text" type="button">Turn off link</button></div></div>
+<div class="spec"><span class="spec__label">confirming (Keep focused)</span><div class="confirm" role="group" aria-label="Turn off link"><p class="confirm__q">Turn off this link? Anyone who has it won't be able to open the letter. Notes are kept.</p><div class="confirm__actions"><button class="btn" type="button">Yes, turn off</button><button class="btn btn--primary is-focus" type="button">Keep</button></div></div></div>
+<div class="spec"><span class="spec__label">working</span><div class="confirm__actions"><button class="btn" type="button" disabled aria-disabled="true" aria-busy="true">Turning off</button><button class="btn btn--primary" type="button" disabled aria-disabled="true">Keep</button></div></div>
+<div class="spec"><span class="spec__label">Delete / Keep (screen 1)</span><div class="confirm" role="group" aria-label="Delete this letter"><p class="confirm__q">Delete this letter and its pages? It can't be undone.</p><div class="confirm__actions"><button class="btn" type="button">Yes, delete</button><button class="btn btn--primary" type="button">Keep</button></div></div></div>
+</div>
+</section>
+
+<section id="share">
+<h2 class="legend">Share-link controls</h2>
+<div class="grid">
+<div class="spec"><span class="spec__label">not shared</span><div class="share"><p>This letter isn't shared.</p><div><button class="btn btn--primary btn--phone-block" type="button">Create link</button></div></div></div>
+<div class="spec"><span class="spec__label">shared</span><div class="share"><div class="share__row"><input class="input" readonly value="https://example.org/s/Xk3pQ9" aria-label="Share link"><button class="btn" type="button">Copy link</button></div><div><button class="btn btn--phone-block" type="button">Share</button></div><p class="status">Created 10 Dec 2026</p><div class="share__off"><button class="btn btn--text" type="button">Turn off link</button></div></div></div>
+<div class="spec"><span class="spec__label">copied</span><div class="share"><div class="share__row"><input class="input" readonly value="https://example.org/s/Xk3pQ9" aria-label="Share link"><button class="btn" type="button">Copied</button></div><p class="status status--saved" role="status">Link copied</p></div></div>
+<div class="spec"><span class="spec__label">turned off</span><div class="share"><p>The link is turned off.</p><div><button class="btn btn--primary btn--phone-block" type="button">Create a new link</button></div></div></div>
+<div class="spec"><span class="spec__label">no pages (disabled with reason)</span><div><button class="btn btn--primary" type="button" disabled aria-disabled="true" aria-describedby="r2">Create link</button><p class="reason" id="r2">Add at least one page before sharing.</p></div></div>
+<div class="spec"><span class="spec__label">error</span><div class="share"><p class="msg msg--error" role="alert"><b>Error:</b> couldn't turn off the link. It is still on.</p><div><button class="btn btn--text" type="button">Turn off link</button></div></div></div>
+</div>
+</section>
+
+<section id="detail-screen">
+<h2 class="legend">Laptop detail screen (surface treatments, 12)</h2>
+<div class="frame">
+<p><a href="#detail-screen">All letters</a></p>
+<h3 class="h-letter">Margaret to Ellen, 2 March 1944</h3>
+<p class="status status--draft">Transcribed by software; not yet checked</p>
+<div class="grid">
+<div class="field"><label class="field__label" for="d1">Sender</label><input class="input" id="d1" value="Margaret"></div>
+<div class="field field--error"><label class="field__label" for="d2">Date</label><input class="input" id="d2" value="March" aria-invalid="true" aria-describedby="d2e"><span class="field__error" id="d2e"><b>Error:</b> use a full date, like 1944-03-02.</span></div>
+</div>
+<div class="row"><button class="btn btn--primary btn--phone-block" type="button">Update details</button><button class="btn btn--phone-block" type="button">Next uncertain word</button></div>
+<h4 class="legend">Page 1 of 2</h4>
+<div class="page-row">
+<p class="page-row__track"><span>Saved</span><span>2 uncertain words</span><a href="#detail-screen">Open page larger</a></p>
+<a class="scan" href="#detail-screen" aria-label="Open page 1 larger"><div class="ph-light scan-ph"></div></a>
+<div class="page-row__text"><div class="textarea textarea--reading" role="textbox" aria-multiline="true" aria-label="Transcription, page 1" tabindex="0">We reached <span class="flag flag--owner">Ballarat</span> on the second day. <span class="flag flag--owner">Ellen</span> met us at the station.</div><p class="status status--saved">Saved</p></div>
+</div>
+<h4 class="legend">Notes</h4>
+<div class="notes"><div class="note"><p class="note__text">The farm was sold in 1951.</p><p class="note__meta">Aunt Jo, 3 Dec 2026</p></div></div>
+</div>
+</section>
+
+<section id="shell">
+<h2 class="legend">Shared-view shell (bare layout), with a dark scan</h2>
+<div class="frame">
+<h3 class="h-letter">Margaret to Ellen, 2 March 1944</h3>
+<p class="status status--draft">Transcribed by software; not yet checked</p>
+<h4 class="legend">Page 2 of 2</h4>
+<div class="page-row">
+<p class="page-row__track"><span>2 March 1944</span><a href="#shell">Open page larger</a></p>
+<a class="scan" href="#shell" aria-label="Open page 2 larger"><div class="ph-dark scan-ph"></div></a>
+<div class="page-row__text"><p>The house is quiet now that <span class="flag">Tom</span> has gone north.</p><p>Write soon and tell me about the harvest.</p></div>
+</div>
+<p class="reason">Image failed: "Page image unavailable. This link may have been turned off. Ask the person who sent it for a new link."</p>
+</div>
+</section>
+
+<section id="capture-screen">
+<h2 class="legend">Capture variant (phone screens 7 and 8), shared tokens only</h2>
+<div class="capture">
+<h1>Photograph each page</h1>
+<p>Take one photo per page, in order.</p>
+<p class="msg msg--error" role="alert"><b>Error:</b> the photos were not sent. Take them again.</p>
+<label class="btn btn--lg file-btn" for="cam">Take a photo<input class="sr-only" id="cam" type="file" accept="image/*" capture="environment"></label>
+<p class="status" role="status">2 photos ready. Take the next page, or tap Send.</p>
+<button class="btn btn--primary btn--lg" type="button">Send</button>
+<button class="btn btn--text" type="button">Start over</button>
+</div>
+</section>
+</main>
+
+<script src="../static/confirm.js"></script>
+</body></html>

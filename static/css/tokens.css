@@ -1,0 +1,163 @@
+/* Design tokens for the letter archive ("Kept Margins"). Source: DESIGN.md Phases 3 to 5.
+   Change a value here and nowhere else. Default fonts only: Georgia and Arial, no font files. */
+
+:root {
+  /* Spacing: 2:3 progression from 1rem (the book-page ratio).
+     Tight steps (1-3) inside a group, large steps (6-8) between groups. */
+  --space-1: 0.25rem;   /*  4px  hairline gaps, icon-to-label */
+  --space-2: 0.5rem;    /*  8px  label to field, name to date */
+  --space-3: 0.75rem;   /* 12px  legend gap, inline control gaps */
+  --space-4: 1rem;      /* 16px  base: paragraph gap, field to field */
+  --space-5: 1.5rem;    /* 24px  legend stub, block padding */
+  --space-6: 2.25rem;   /* 36px  between groups inside a section */
+  --space-7: 3.375rem;  /* 54px  between sections, between letter pages */
+  --space-8: 5rem;      /* 80px  page top and bottom margins on wide screens */
+
+  /* Radius: book corners are square. */
+  --radius-none: 0;      /* pages, scans, notes, sections, rules, tables */
+  --radius-control: 2px; /* inputs, buttons, the focus ring; nothing else */
+
+  /* Rules: solid only. Color comes from the Phase 4 rule token. */
+  --rule-style: solid;
+  --rule-hair: 1px;      /* legends, scan frame, scan/text split, table rows, note margin line */
+  --rule-firm: 2px;      /* error state and focus ring only */
+  --focus-offset: 2px;
+}
+
+:root {
+  /* Families */
+  --font-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --font-sans: "Helvetica Neue", Arial, sans-serif;
+
+  /* Scale: hand-set for screen, about 1.2 apart above base. rem, so it follows the user's setting. */
+  --text-xs: 0.8125rem;   /* 13px  margin apparatus, note attribution (floor) */
+  --text-sm: 0.9375rem;   /* 15px  note text, status lines, table cells */
+  --text-base: 1rem;      /* 16px  forms, buttons, navigation, capture screen text */
+  --text-md: 1.0625rem;   /* 17px  transcription on phone */
+  --text-lg: 1.125rem;    /* 18px  transcription on wide screens */
+  --text-xl: 1.375rem;    /* 22px  legend headings */
+  --text-2xl: 1.625rem;   /* 26px  screen headings on phone, capture "Sent" */
+  --text-3xl: 2rem;       /* 32px  letter title on phone */
+  --text-4xl: 2.5rem;     /* 40px  letter title on wide screens */
+
+  --text-reading: var(--text-md);  /* the transcription token; 17px on phone */
+
+  /* Line height */
+  --leading-reading: 1.65;  /* transcription: room for the flag underline */
+  --leading-note: 1.5;
+  --leading-ui: 1.45;
+  --leading-heading: 1.25;
+  --measure-reading: 62ch;
+
+  /* Ground and ink (flat, warm; seed hue 257.6 for the accent, hue 85 for paper and ink, both muted) */
+  --paper: #f6f0e4;        /* the ground, every screen */
+  --paper-sunk: #efe7d6;   /* hover and pressed tint on controls */
+  --paper-lift: #fbf8f3;   /* form fields */
+  --ink: #2f2e2a;          /* body, headings, transcription */
+  --ink-soft: #66635c;     /* status lines, margin apparatus, attribution, placeholder */
+  --note-graphite: #575a60; /* note text, like pencil */
+  --accent: #4e6485;       /* links, primary action fill, "reviewed" */
+  --accent-deep: #232e3f;  /* hover, focus ring */
+  --on-accent: var(--paper);
+
+  /* Rules: one mid-tone so a frame reads against a white scan and a dark brown scan */
+  --rule: #8c8374;         /* frame, legends, scan/text split, input border, note margin line */
+  --rule-faint: #d5cdbd;   /* table row separators only; decorative, never a frame or input border */
+  --focus-ring: var(--accent-deep);
+
+  /* Status (text color, always with a text label; never red) */
+  --status-draft: var(--note-graphite);
+  --status-reviewed: var(--accent);
+  --status-saving: var(--ink-soft);
+
+  /* The reserved red (see "The reserved red" above) */
+  --flag: #b3152b;
+  --flag-thickness: 1.5px;
+  --flag-offset: 0.28em;
+}
+@media (min-width: 48rem) { :root { --text-reading: var(--text-lg); } } /* 768px; settled in Phase 5 (was 45rem) */
+
+:root {
+  /* New structural primitives (no new color, no new type size) */
+  --weight-regular: 400;
+  --weight-strong: 600;
+  --motion-state: 150ms;
+  --motion-ease: ease-out;
+  --size-touch: 2.75rem;      /* 44px: every interactive target */
+  --size-scan: 20rem;         /* scan column, max */
+  --size-scan-min: 14rem;     /* scan column, min */
+  --size-track: 11rem;        /* the margin track, wide only */
+  --size-form: 28rem;         /* narrow column: forms, login, capture */
+  --size-page: 72rem;         /* shell max width, padding included (= the wide breakpoint) */
+  --size-editor-min: 12rem;   /* transcription editor min height */
+  --size-scan-share: 32%;     /* scan column share of the row, between --size-scan-min and --size-scan */
+  --size-viewport: 100dvh;    /* capture screen min height (dynamic, keyboard-safe) */
+  --ratio-scan: 3 / 4;        /* reserved scan frame ratio (and sheet stand-ins) */
+
+  /* Tier 2: semantic aliases (roles, not values) */
+  --background: var(--paper);
+  --surface: var(--paper-lift);          /* form fields, read-only link field */
+  --surface-tint: var(--paper-sunk);     /* hover, pressed, search match */
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-note: var(--note-graphite);
+  --accent-solid: var(--accent);         /* primary fill. Muted blue-black ink; never the flag red */
+  --accent-solid-hover: var(--accent-deep);
+  --on-accent-solid: var(--on-accent);
+  --link: var(--accent);
+  --link-hover: var(--accent-deep);
+  --border: var(--rule);                 /* frame, legend, input, button, note line */
+  --border-strong: var(--ink-soft);      /* hover border (keeps hover off the 3.04:1 pair) */
+  --border-faint: var(--rule-faint);     /* table row separators only */
+  --border-error: var(--ink);            /* with --rule-firm; never red */
+  --focus: var(--focus-ring);
+
+  /* Tier 3: component tokens */
+  --button-height: var(--size-touch);
+  --button-height-lg: calc(var(--size-touch) + var(--space-3));
+  --button-pad-x: var(--space-5);
+  --button-radius: var(--radius-control);
+  --button-primary-bg: var(--accent-solid);
+  --button-primary-fg: var(--on-accent-solid);
+  --button-primary-border: var(--accent-solid);
+  --button-primary-bg-hover: var(--accent-solid-hover);
+  --button-primary-border-hover: var(--accent-solid-hover);
+  --button-secondary-bg: var(--background);
+  --button-secondary-fg: var(--text);
+  --button-secondary-border: var(--border);
+  --button-secondary-bg-hover: var(--surface-tint);
+  --button-secondary-border-hover: var(--border-strong);
+  --button-text-fg: var(--link);
+  --button-text-fg-hover: var(--link-hover);
+  --button-text-bg-hover: var(--surface-tint);
+  --button-disabled-bg: var(--background);
+  --button-disabled-fg: var(--text-muted);
+  --button-disabled-border: var(--border);
+
+  --field-bg: var(--surface);
+  --field-fg: var(--text);
+  --field-border: var(--border);
+  --field-border-hover: var(--border-strong);
+  --field-border-error: var(--border-error);
+  --field-placeholder: var(--text-muted);
+  --field-disabled-bg: var(--surface-tint);
+  --field-disabled-fg: var(--text-muted);
+
+  --flag-bg-hover: var(--surface-tint);
+  --flag-ring: var(--focus);
+
+  --note-rule: var(--border);
+  --note-fg: var(--text-note);
+  --note-meta: var(--text-muted);
+
+  --status-saved: var(--text);           /* "Saved", for about 4s, then --status-quiet */
+  --status-quiet: var(--text-muted);
+  --status-failed: var(--text);          /* with the firm ink rule */
+
+  --confirm-gap: var(--space-3);
+  --share-gap: var(--space-4);
+  --shell-pad-x: var(--space-4);
+}
+@media (min-width: 48rem) { :root { --shell-pad-x: var(--space-5); } }
+@media (min-width: 72rem) { :root { --shell-pad-x: var(--space-6); } }
+
