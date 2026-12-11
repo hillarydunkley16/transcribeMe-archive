@@ -1,0 +1,21 @@
+/* Component sheet only. Tokens only, like components.css. */
+.sheet { max-width: var(--size-page); margin-inline: auto; padding: var(--space-5) var(--shell-pad-x) var(--space-8); }
+.sheet > section { margin-block-end: var(--space-7); }
+.sheet > h1 { font: var(--weight-strong) var(--text-2xl)/var(--leading-heading) var(--font-serif); }
+.sheet .lede { color: var(--text-muted); margin-block: var(--space-2) var(--space-5); max-width: var(--measure-reading); }
+.grid { display: grid; gap: var(--space-5); }
+@media (min-width: 48rem) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.spec { display: grid; gap: var(--space-2); align-content: start; min-width: 0; }
+.spec__label { font: var(--weight-regular) var(--text-xs)/var(--leading-ui) var(--font-sans); color: var(--text-muted); }
+.sw { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.sw span { display: block; min-width: var(--size-touch); padding: var(--space-3); border: var(--rule-hair) var(--rule-style) var(--border); font-size: var(--text-xs); }
+.sw .s-bg { background: var(--background); } .sw .s-surface { background: var(--surface); } .sw .s-tint { background: var(--surface-tint); }
+.sw .s-accent { background: var(--accent-solid); color: var(--on-accent-solid); }
+.ph-light { aspect-ratio: var(--ratio-scan); background: var(--surface); }
+.ph-dark { aspect-ratio: var(--ratio-scan); background: var(--text); }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.stack > * + * { margin-block-start: var(--space-3); }
+.frame { padding-block-start: var(--space-3); }
+#capture-screen .capture { min-height: 0; padding-inline: 0; }
+.spec > .btn { justify-self: start; }
+.frame > * + * { margin-block-start: var(--space-3); }

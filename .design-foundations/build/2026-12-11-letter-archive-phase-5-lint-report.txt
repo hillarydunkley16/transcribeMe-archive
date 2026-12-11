@@ -1,0 +1,37 @@
+PASS END OF DNA marker at the same line (HEAD 136, now 136)
+PASS DNA section lines 1..136 identical to HEAD (0 differing lines)
+PASS Phase 4 section unchanged except the one approved 45rem to 48rem trigger (0 differing lines); Phase 5 starts at line 281, appended after HEAD's last line 280
+PASS surface map has 13 rows (12 page specs + wrapper = 13)
+PASS all 77 tokens in the map are defined in DESIGN.md
+PASS no raw palette name in the map rows
+PASS no hex, px, rem, em or ch literal in the map rows
+PASS components.css: no hex or color functions
+PASS components.css: no px/rem/em/ch/ms literals outside @media
+PASS components.css: no percentage literals except 100%
+PASS components.css: aspect-ratio only via a token
+PASS components.css: @media min-width literals are only 48rem and 72rem
+PASS components.css: no max-width media queries (mobile-first)
+PASS components.css: no raw palette names
+PASS components.css: every var() is defined in DESIGN.md
+PASS sheet.css: no hex or color functions
+PASS sheet.css: no px/rem/em/ch/ms literals outside @media
+PASS sheet.css: no percentage literals except 100%
+PASS sheet.css: aspect-ratio only via a token
+PASS sheet.css: @media min-width literals are only 48rem and 72rem
+PASS sheet.css: no max-width media queries (mobile-first)
+PASS sheet.css: no raw palette names
+PASS sheet.css: every var() is defined in DESIGN.md
+PASS components.css: no outline removal (focus rings stay)
+PASS components.css: no position: fixed (keyboard on phone)
+PASS components.css: the reserved red var(--flag) is never used by a component (only the Phase 4 .flag class carries it)
+PASS no --capture-* tokens exist (capture uses the shared set)
+PASS capture CSS references only tokens defined in the shared set
+PASS Phase 5 adds no type-size or font tokens (semantic color aliases only; structural primitives are weights, motion, sizes)
+  capture treatments (5): Flat ground, Filled accent button, Outlined button, Firm error rule, Hover and pressed tint
+  detail treatments (12): Flat ground, Filled accent button, Outlined button, Firm error rule, Hover and pressed tint, Legend rule, Scan frame, Scan/text split, Margin track, Field fill and border, Note margin line, Flag wave
+PASS capture has fewer surface treatments than the laptop detail screen (5 < 12)
+PASS capture has no decorative rules, frames, notes or secondary panels
+PASS file button shows a focus ring when its input is focus-visible
+PASS all 5 file buttons wrap a real, non-hidden, focusable input (.sr-only)
+
+All lint checks pass

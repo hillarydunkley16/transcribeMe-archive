@@ -199,7 +199,7 @@ Checked against `references/visual/ai-tells.md` (Last reviewed 2026-07): the det
   --flag-thickness: 1.5px;
   --flag-offset: 0.28em;
 }
-@media (min-width: 45rem) { :root { --text-reading: var(--text-lg); } } /* 720px; Phase 5 settles the breakpoint */
+@media (min-width: 48rem) { :root { --text-reading: var(--text-lg); } } /* 768px; settled in Phase 5 (was 45rem) */
 ```
 
 ## Type roles
@@ -277,3 +277,227 @@ Generated ramps: `node palette.mjs --seed 257.6 --chroma muted --harmony mono --
 | --flag wavy underline vs --paper (non-text) | 6.05 | 3 |
 
 Status tokens are aliases (`--status-draft` = `--note-graphite`, `--status-reviewed` = `--accent`, `--status-saving` = `--ink-soft`), so their rows are the ones above.
+
+# Phase 5: Design system
+**Date:** 2026-12-11 · Appended below Phase 4. Tier 1 (primitives) is Phase 3 and 4 above and is not edited. This section adds tier 2 (semantic), the few new structural primitives, tier 3 (component), and the component specs.
+Component CSS: `.design-foundations/build/2026-12-11-letter-archive-phase-5-components.css`. Token-to-surface map: `.design-foundations/build/2026-12-11-letter-archive-phase-5-surface-map.md`. Component sheet: `.design-foundations/build/2026-12-11-letter-archive-phase-5-component-sheet.html`.
+
+## Tiers (design-systems: extend, never replace)
+- **Tier 1, primitives:** `--paper`, `--ink`, `--accent`, `--rule`, spacing, type scale, etc. (Phases 3 and 4). Never used directly by a component or a page.
+- **Tier 2, semantic:** the role a value plays. Consumers read these.
+- **Tier 3, component:** scope-specific values that point at tier 2 only. Restyling a component means editing tier 3.
+- `--flag` (with `--flag-thickness`, `--flag-offset`) is the one reserved semantic and stays as Phase 4 defined it. No alias, component token or state other than a flagged word may resolve to it.
+
+## Breakpoints and layout (settles the Phase 3 and 4 open questions)
+| Name | Value | What changes | Why this value |
+|---|---|---|---|
+| base | 0 up | One column, margin items inline above their block, 17px reading | Mobile-first. Nothing removed, only stacked. |
+| **pair** | **48rem (768px)** | Scan beside transcription (scan `clamp(--size-scan-min, 32%, --size-scan)`), 18px reading, split hairline, wider shell padding | Measured in headless Chrome (fallback serif, 18px): at 768px the text is 441px, about 54 characters per line; at 720px it would be single column anyway because the scan needs 14rem plus a 45-character column. This is the first width where an image and a readable column fit side by side. 720px had no content reason and JOURNEY screens 9 and 10 already said 768. |
+| **wide** | **72rem (1152px)** | Margin track (`--size-track`, 11rem) appears as a third column | At 1152 the content is 1080px: scan 320, gap 24, text 536 (511px of text after the split padding, about 63 characters measured), gap 24, track 176. Below this, adding the track would push the text under 50 characters. |
+
+- Min-width queries only. The two values above are the only literals allowed in `@media` (custom properties cannot be used there). `@media (hover: hover)` guards every hover style.
+- Phase 4's reading-size query was 45rem; it now reads 48rem so reading size and the side-by-side layout change together (value `--text-lg` unchanged).
+- No `position: fixed` bars. Heights use `dvh`. Viewport meta `width=device-width, initial-scale=1, interactive-widget=resizes-content`. Shell padding honors `env(safe-area-inset-left/right/bottom)`.
+
+## Token tiers
+
+```css
+:root {
+  /* New structural primitives (no new color, no new type size) */
+  --weight-regular: 400;
+  --weight-strong: 600;
+  --motion-state: 150ms;
+  --motion-ease: ease-out;
+  --size-touch: 2.75rem;      /* 44px: every interactive target */
+  --size-scan: 20rem;         /* scan column, max */
+  --size-scan-min: 14rem;     /* scan column, min */
+  --size-track: 11rem;        /* the margin track, wide only */
+  --size-form: 28rem;         /* narrow column: forms, login, capture */
+  --size-page: 72rem;         /* shell max width, padding included (= the wide breakpoint) */
+  --size-editor-min: 12rem;   /* transcription editor min height */
+  --size-scan-share: 32%;     /* scan column share of the row, between --size-scan-min and --size-scan */
+  --size-viewport: 100dvh;    /* capture screen min height (dynamic, keyboard-safe) */
+  --ratio-scan: 3 / 4;        /* reserved scan frame ratio (and sheet stand-ins) */
+
+  /* Tier 2: semantic aliases (roles, not values) */
+  --background: var(--paper);
+  --surface: var(--paper-lift);          /* form fields, read-only link field */
+  --surface-tint: var(--paper-sunk);     /* hover, pressed, search match */
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-note: var(--note-graphite);
+  --accent-solid: var(--accent);         /* primary fill. Muted blue-black ink; never the flag red */
+  --accent-solid-hover: var(--accent-deep);
+  --on-accent-solid: var(--on-accent);
+  --link: var(--accent);
+  --link-hover: var(--accent-deep);
+  --border: var(--rule);                 /* frame, legend, input, button, note line */
+  --border-strong: var(--ink-soft);      /* hover border (keeps hover off the 3.04:1 pair) */
+  --border-faint: var(--rule-faint);     /* table row separators only */
+  --border-error: var(--ink);            /* with --rule-firm; never red */
+  --focus: var(--focus-ring);
+
+  /* Tier 3: component tokens */
+  --button-height: var(--size-touch);
+  --button-height-lg: calc(var(--size-touch) + var(--space-3));
+  --button-pad-x: var(--space-5);
+  --button-radius: var(--radius-control);
+  --button-primary-bg: var(--accent-solid);
+  --button-primary-fg: var(--on-accent-solid);
+  --button-primary-border: var(--accent-solid);
+  --button-primary-bg-hover: var(--accent-solid-hover);
+  --button-primary-border-hover: var(--accent-solid-hover);
+  --button-secondary-bg: var(--background);
+  --button-secondary-fg: var(--text);
+  --button-secondary-border: var(--border);
+  --button-secondary-bg-hover: var(--surface-tint);
+  --button-secondary-border-hover: var(--border-strong);
+  --button-text-fg: var(--link);
+  --button-text-fg-hover: var(--link-hover);
+  --button-text-bg-hover: var(--surface-tint);
+  --button-disabled-bg: var(--background);
+  --button-disabled-fg: var(--text-muted);
+  --button-disabled-border: var(--border);
+
+  --field-bg: var(--surface);
+  --field-fg: var(--text);
+  --field-border: var(--border);
+  --field-border-hover: var(--border-strong);
+  --field-border-error: var(--border-error);
+  --field-placeholder: var(--text-muted);
+  --field-disabled-bg: var(--surface-tint);
+  --field-disabled-fg: var(--text-muted);
+
+  --flag-bg-hover: var(--surface-tint);
+  --flag-ring: var(--focus);
+
+  --note-rule: var(--border);
+  --note-fg: var(--text-note);
+  --note-meta: var(--text-muted);
+
+  --status-saved: var(--text);           /* "Saved", for about 4s, then --status-quiet */
+  --status-quiet: var(--text-muted);
+  --status-failed: var(--text);          /* with the firm ink rule */
+
+  --confirm-gap: var(--space-3);
+  --share-gap: var(--space-4);
+  --shell-pad-x: var(--space-4);
+}
+@media (min-width: 48rem) { :root { --shell-pad-x: var(--space-5); } }
+@media (min-width: 72rem) { :root { --shell-pad-x: var(--space-6); } }
+```
+
+Resolved (DW-5.1): `--background` #f6f0e4 · `--surface` #fbf8f3 · `--text` #2f2e2a · `--accent-solid` #4e6485 (muted blue-black ink; the only red in the system is `--flag` #b3152b, and the resolver script fails if anything else resolves to it).
+
+## Component specs
+Shared rules: focus is `outline: var(--rule-firm) solid var(--focus)` with `outline-offset: var(--focus-offset)` on `:focus-visible` for every interactive element (3:1 or better on every surface, see contrast table). Hover styles only inside `@media (hover: hover)`. Pressed (`:active`) uses the hover look. State changes: color only, `--motion-state` `--motion-ease`; none under `prefers-reduced-motion: reduce`. Every target is `--size-touch` (44px) tall except inline words (see flagged word).
+
+### Buttons (`.btn`, variants `--primary`, `--secondary`, `--text`)
+| State | Primary | Secondary | Text (Remove, Turn off link, Not you?) |
+|---|---|---|---|
+| default | fill `--button-primary-bg`, text `--button-primary-fg`, weight strong | fill `--button-secondary-bg`, text `--button-secondary-fg`, 1px `--button-secondary-border` | no fill, text `--button-text-fg`, solid underline |
+| hover | fill and border `--button-primary-bg-hover` | fill `--button-secondary-bg-hover`, border `--button-secondary-border-hover` | fill `--button-text-bg-hover`, text `--button-text-fg-hover` |
+| focus | 2px `--focus` ring, 2px offset | same | same |
+| pressed | as hover | as hover | as hover |
+| disabled | `--button-disabled-*`: no fill, muted text, `--button-disabled-border`, `cursor: not-allowed`, no hover; always with a visible reason line and `aria-disabled` | same | same |
+| loading | Label swaps to a verb-ing word ("Adding", "Creating", "Uploading"), disabled look, `aria-busy`. No spinner. | n/a: secondary buttons never start a long action | n/a: instant actions |
+- **File button (`.btn.file-btn`, capture camera and upload file pickers):** a label styled as a secondary button around a real `<input type=file>` that is visually hidden (`.sr-only`: opacity 0, 4px box, never `display: none` or `hidden`), so it stays in the tab order and carries the button role for assistive tech (native file-input semantics, name from the label text). States: default = secondary default; hover = secondary hover; **focus** = the 2px `--focus` ring on the label when the input has `:focus-visible` (`.file-btn:has(input:focus-visible)`); pressed = hover look; disabled = input `disabled` plus label `aria-disabled="true"` and the disabled look with a reason line. Space or Enter on the focused input opens the picker.
+- No button is ever red; destructive actions are secondary or text buttons behind the inline confirm.
+
+### Form fields (`.field` wrapping `.field__label`, `.input` / `.select` / `.textarea`, `.field__hint`, `.field__error`)
+Label always visible above the field (never a placeholder alone); placeholder is `--field-placeholder` and for format hints only. 16px text (`--text-base`) so phone browsers do not zoom. Covers: username, password, sender, recipient, date, tags, status select, note textarea, name field, details fields, search.
+| State | Spec |
+|---|---|
+| default | fill `--field-bg`, 1px `--field-border`, `--radius-control`, text `--field-fg` |
+| hover | border `--field-border-hover` (pointer only) |
+| focus | 2px `--focus` ring, 2px offset; the border stays |
+| disabled | fill `--field-disabled-bg`, text `--field-disabled-fg`, `cursor: not-allowed`; reason in `.field__hint` |
+| error | border becomes `--rule-firm` in `--field-border-error` (padding compensated, no shift); message under the field starts with the plain label "Error:" and is linked by `aria-describedby`, field has `aria-invalid`; validate on blur, then on input; focus moves to the first invalid field on submit |
+| read-only | as default; selects all on focus (share link) |
+- **Transcription editor (`.textarea--reading`):** serif `--text-reading`, `--leading-reading`, min height `--size-editor-min`, same states. It needs a visible border (it is a control); the shared view's transcription is plain text with no border. Placeholder "Not transcribed yet" reads as "not yet", never as an error. Inline flags inside the editor use the flagged-word component; if the editor cannot show them, fall back to JOURNEY's "Words to check" list.
+- Phone: full width. Keyboard open: the focused field scrolls into view above the keyboard (scroll padding), no fixed bars. Enter in the note box adds a line; Enter in the name field moves to the note box.
+
+### Flagged word (`.flag`; owner editor adds `.flag--owner`)
+| State | Relative (screen 9), static | Owner (screen 2), in the editor |
+|---|---|---|
+| default | Phase 4 flag style: `--flag` text and wavy underline. Key sentence shows one sample once. | same |
+| hover | n/a: static text, no interaction for relatives | fill `--flag-bg-hover` (pointer only; adds nothing the bar does not give) |
+| focus / selected | n/a: not focusable | 2px `--flag-ring`, 1px offset; the flag bar opens under the editor |
+| pressed | n/a | as selected |
+| cleared | n/a: relatives see only remaining flags | plain `--text`; count drops; status "Word checked. N uncertain words left." |
+| disabled | n/a: a flag is information, not a control | n/a |
+- **Clearing rule:** a flag clears when the owner edits the word, or presses "Mark checked" in the flag bar. Nothing else clears it; Reviewed does not.
+- **Flag bar (`.flag-bar`):** appears under the editor when a flagged word is selected: the word, a secondary button "Mark checked", and "Next uncertain word". Always visible when needed, 44px targets, no hover. This is what makes flags usable on touch, where an inline word is below 44px.
+
+### Note with attribution (`.note`)
+Text `.note__text` serif italic `--text-sm`, `--note-fg`; `.note__meta` sans `--text-xs`, `--note-meta`, name then date; the container has only a 1px `--note-rule` left rule, no fill, radius, border box or color accent.
+| State | Spec |
+|---|---|
+| default | as above |
+| hover / pressed | n/a: a note is text, not a control |
+| focus | n/a for the note; its Remove control carries its own focus ring |
+| owner (details) | `.note__actions` holds a Remove text button, always visible, 44px |
+| remove confirm | the Remove control is replaced in place by the inline confirm (below) |
+| removed | the note disappears, status "Note removed", focus moves to the Notes heading |
+| remove failed | note returns with `.msg--error`: "Error: couldn't remove this note. Try again." |
+| empty list | "No notes yet." in `--text-muted`, a quiet invitation to add one |
+
+### Status line (`.status`, one modifier per value)
+Sans, always a text label. Never a fill, never red.
+| Value | Where | Color token | Weight / extras |
+|---|---|---|---|
+| Draft ("Transcribed by software; not yet checked" for relatives) | index, details, screen 9 | `--status-draft` | regular |
+| Reviewed ("Checked by the owner") | index, details, screen 9 | `--status-reviewed` | strong |
+| Not transcribed yet | screen 9, index snippet | `--status-saving` (muted) | regular |
+| Saving | under each editor, Update details | `--status-saving` | regular |
+| Saved | under each editor | `--status-saved` for about 4s, then `--status-quiet` | color step only |
+| Not saved (failed) | under each editor, Update details, note post | `--status-failed`, label "Not saved", 2px `--border-error` rule on the start edge | role=alert, stays visible |
+| Shared / Not shared | details, index, share page | `--status-saving` (muted) | regular |
+| Copied, Note added, Word checked | role=status, announced | `--status-saved` | text only |
+- Hover, focus, pressed: n/a, a status line is not interactive.
+
+### Inline confirm (`.confirm`): Remove / Keep, Turn off / Keep, Delete / Keep
+One pattern, no modal and no browser dialog. The trigger (text button) is replaced in place by: a question (`.confirm__q`, `--text`), then `Yes, <verb>` (secondary) and `Keep` (primary). Focus goes to Keep; Escape or Keep restores the trigger and its focus; the action button runs the action. Wording is placeholder; the pattern is fixed (`Yes, delete`, `Yes, remove`, `Yes, turn off`). Never red: the safe action is the filled one.
+| State | Spec |
+|---|---|
+| trigger | text button, link color |
+| confirming | question and two buttons replace the trigger; both 44px; stack on phone, one row from the pair breakpoint |
+| working | action button disabled and reads "Removing" / "Turning off" / "Deleting" |
+| failed | trigger returns with `.msg--error` |
+| hover / focus / pressed / disabled | inherit the button states |
+- Needs JavaScript, like the other owner tools. Without it the plain form posts and the server asks again on a page; the spec does not change.
+
+### Share-link controls (`.share`, screen 11)
+Link in a read-only field (field states), `Copy link` (secondary), `Share` (secondary, hidden unless the device supports it), created date (muted), `Turn off link` (text button into the inline confirm), set apart by `--space-6`. Phone: all full width; pair and up: field and Copy on one row.
+| State | Spec |
+|---|---|
+| not shared | sentence and primary `Create link` |
+| no pages | `Create link` disabled with the reason line |
+| creating | button disabled "Creating" |
+| shared | field, Copy link, Share, date, Turn off link |
+| copied | button text becomes "Copied" for about 3s, role=status |
+| copy failed | field selected; line "Copy it by hand" (placeholder) |
+| turn off confirm | inline confirm |
+| turned off | "The link is turned off." plus primary `Create a new link` |
+| error | `.msg--error` above the buttons |
+| hover / focus / disabled | button and field states |
+
+### Shared-view layout shell (`.shell`, the bare layout)
+No nav, footer, flash or login prompt. `.shell`: max `--size-page`, flush-left, padding `--shell-pad-x` (and `env()` safe areas), top padding `--space-6` (phone) and `--space-8` (wide). Content in order: heading, explanatory line, status line, "N pages" and Jump to notes, key, page rows, notes. Each page row (`.page-row`): legend heading, margin items (`.page-row__track`), scan (`.scan`), transcription (`.page-row__text`).
+| State | Spec |
+|---|---|
+| phone | one column; track items inline above the block, small sans |
+| pair (48rem) | scan beside text; split hairline on the text column; track inline above the row |
+| wide (72rem) | track becomes a third column (`--size-track`) |
+| image failed | alt text plus a visible line with the same words under the frame, in `--text-muted`; transcription stays |
+| bad link (12) and server error | same shell, text only, generous top space |
+| hover / focus | only the scan link (focus ring) and Jump to notes; the magnifier is hover-only and optional (tap opens the image) |
+| loading, empty | image reserves its height (aspect ratio); "This letter has no pages yet." in `--text-muted` |
+- The owner wrapper (`.nav`, flash) uses the same tokens: brand sans strong, links 44px, current page = strong weight plus visually hidden "(current page)"; flash line has no fill, errors use `.msg--error` (firm ink rule and plain label).
+
+### Capture variant (screens 7 and 8, `.capture`)
+The plainer variant of the same system: only shared tokens, no `--capture-*` tokens, no new color or type. One sans column (`--size-form`, centered from the pair breakpoint), `--space-5` rhythm, buttons full width at `--button-height-lg` with `--text-lg`, message heading `--text-2xl` (Phase 4 role table). **No** legend heading, scan frame, split rule, margin track, note line, field panel, secondary panel or decorative rule. Its states: camera (`.file-btn`, secondary, large; default, focus, disabled as above), Send (primary, large; disabled with count line "No photos yet."), sending (disabled "Sending N photos", role=status), error (`.msg--error` above the form), message screens (heading and one paragraph, no controls).
+- Surface treatments, capture vs laptop detail (DW-5.5): capture uses 5 (flat ground, filled button, outlined button, firm error rule, hover/pressed tint); the laptop detail screen uses 12 (adds legend rule, scan frame, scan/text split, margin track, field fill and border, note margin line, flag wave).
+
+## Contrast (Phase 5)
+Every text and non-text pair in every state, resolved from this file by `.design-foundations/build/2026-12-11-letter-archive-phase-5-contrast.mjs` (exit 0; report in the Phase 5 discovery file). New in Phase 5: `--border-strong` hover borders, ring on tint, flag on tint, text button on tint, search match, error rule.

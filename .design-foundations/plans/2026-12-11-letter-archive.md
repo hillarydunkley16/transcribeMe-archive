@@ -6,7 +6,7 @@
 **Research doc:** .design-foundations/research/2026-12-10-letter-archive.md (confirmed 2026-12-11)
 **Status:** in-progress
 **Started:** 2026-12-11
-**Current Phase:** 5
+**Current Phase:** 6
 **Workspace:** worktree .claude/worktrees/letter-archive on feature/letter-archive
 
 ## Context
@@ -250,3 +250,10 @@ Summary: DESIGN.md is locked with the "Kept Margins" DNA (14 spacing, radius and
 - [x] Committed
 Commit: see git log
 Summary: DESIGN.md now has type scale, palette and flag style appended below the locked DNA (28 contrast pairs all AA; flag #b3152b at 6.05:1 on paper with a wavy underline; 17-18px reading size). Carried to Phase 5: verify Literata and Source Sans 3 on real renders (only the Georgia/Arial fallback was checked), settle 720px vs 768px, the margin-track width and how a flag clears, and keep --rule at 3.04:1 on paper-sunk in mind (thinnest margin).
+
+### Phase 5: Design system (Gate: Standard)
+- [x] BUILD: Discovery + design + production complete (token tiers, component specs, surface map, component sheet, contrast and lint scripts)
+- [x] REVIEW: PASS on attempt 2 (attempt 1 FAILED: capture "Take a photo" control had no focusable input or focus ring, and components.css had one-off literals; both fixed)
+- [x] Committed
+Commit: see git log
+Summary: DESIGN.md now has token tiers and component specs below the locked DNA (pair layout at 48rem, wide layout with 11rem margin track at 72rem, flags clear by editing or "Mark checked", one "Yes, <verb>" + Keep confirm pattern, no red outside flags); 67 contrast pairs pass; DNA byte-identical. Carried to Phase 6: JOURNEY screens 1 and 11 still say "Delete / Keep" and "Turn off / Keep" and must align to "Yes, <verb>" / Keep; check the scan frame plus split hairline at 1200px for a double rule; fonts still unverified on Literata/Source Sans 3.

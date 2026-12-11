@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content"><title>Letter archive: component sheet (Phase 5)</title><style>
+:root {
+  /* Spacing: 2:3 progression from 1rem (the book-page ratio).
+     Tight steps (1-3) inside a group, large steps (6-8) between groups. */
+  --space-1: 0.25rem;   /*  4px  hairline gaps, icon-to-label */
+  --space-2: 0.5rem;    /*  8px  label to field, name to date */
+  --space-3: 0.75rem;   /* 12px  legend gap, inline control gaps */
+  --space-4: 1rem;      /* 16px  base: paragraph gap, field to field */
+  --space-5: 1.5rem;    /* 24px  legend stub, block padding */
+  --space-6: 2.25rem;   /* 36px  between groups inside a section */
+  --space-7: 3.375rem;  /* 54px  between sections, between letter pages */
+  --space-8: 5rem;      /* 80px  page top and bottom margins on wide screens */
+
+  /* Radius: book corners are square. */
+  --radius-none: 0;      /* pages, scans, notes, sections, rules, tables */
+  --radius-control: 2px; /* inputs, buttons, the focus ring; nothing else */
+
+  /* Rules: solid only. Color comes from the Phase 4 rule token. */
+  --rule-style: solid;
+  --rule-hair: 1px;      /* legends, scan frame, scan/text split, table rows, note margin line */
+  --rule-firm: 2px;      /* error state and focus ring only */
+  --focus-offset: 2px;
+}
+
+:root {
+  /* Families */
+  --font-serif: "Literata", Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --font-sans: "Source Sans 3", "Helvetica Neue", Arial, sans-serif;
+
+  /* Scale: hand-set for screen, about 1.2 apart above base. rem, so it follows the user's setting. */
+  --text-xs: 0.8125rem;   /* 13px  margin apparatus, note attribution (floor) */
+  --text-sm: 0.9375rem;   /* 15px  note text, status lines, table cells */
+  --text-base: 1rem;      /* 16px  forms, buttons, navigation, capture screen text */
+  --text-md: 1.0625rem;   /* 17px  transcription on phone */
+  --text-lg: 1.125rem;    /* 18px  transcription on wide screens */
+  --text-xl: 1.375rem;    /* 22px  legend headings */
+  --text-2xl: 1.625rem;   /* 26px  screen headings on phone, capture "Sent" */
+  --text-3xl: 2rem;       /* 32px  letter title on phone */
+  --text-4xl: 2.5rem;     /* 40px  letter title on wide screens */
+
+  --text-reading: var(--text-md);  /* the transcription token; 17px on phone */
+
+  /* Line height */
+  --leading-reading: 1.65;  /* transcription: room for the flag underline */
+  --leading-note: 1.5;
+  --leading-ui: 1.45;
+  --leading-heading: 1.25;
+  --measure-reading: 62ch;
+
+  /* Ground and ink (flat, warm; seed hue 257.6 for the accent, hue 85 for paper and ink, both muted) */
+  --paper: #f6f0e4;        /* the ground, every screen */
+  --paper-sunk: #efe7d6;   /* hover and pressed tint on controls */
+  --paper-lift: #fbf8f3;   /* form fields */
+  --ink: #2f2e2a;          /* body, headings, transcription */
+  --ink-soft: #66635c;     /* status lines, margin apparatus, attribution, placeholder */
+  --note-graphite: #575a60; /* note text, like pencil */
+  --accent: #4e6485;       /* links, primary action fill, "reviewed" */
+  --accent-deep: #232e3f;  /* hover, focus ring */
+  --on-accent: var(--paper);
+
+  /* Rules: one mid-tone so a frame reads against a white scan and a dark brown scan */
+  --rule: #8c8374;         /* frame, legends, scan/text split, input border, note margin line */
+  --rule-faint: #d5cdbd;   /* table row separators only; decorative, never a frame or input border */
+  --focus-ring: var(--accent-deep);
+
+  /* Status (text color, always with a text label; never red) */
+  --status-draft: var(--note-graphite);
+  --status-reviewed: var(--accent);
+  --status-saving: var(--ink-soft);
+
+  /* The reserved red (see "The reserved red" above) */
+  --flag: #b3152b;
+  --flag-thickness: 1.5px;
+  --flag-offset: 0.28em;
+}
+@media (min-width: 48rem) { :root { --text-reading: var(--text-lg); } } /* 768px; settled in Phase 5 (was 45rem) */
+
+.flag {
+  color: var(--flag);
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--flag);
+  text-decoration-thickness: var(--flag-thickness);
+  text-underline-offset: var(--flag-offset);
+  text-decoration-skip-ink: none;
+}
+
+:root {
+  /* New structural primitives (no new color, no new type size) */
+  --weight-regular: 400;
+  --weight-strong: 600;
+  --motion-state: 150ms;
+  --motion-ease: ease-out;
+  --size-touch: 2.75rem;      /* 44px: every interactive target */
+  --size-scan: 20rem;         /* scan column, max */
+  --size-scan-min: 14rem;     /* scan column, min */
+  --size-track: 11rem;        /* the margin track, wide only */
+  --size-form: 28rem;         /* narrow column: forms, login, capture */
+  --size-page: 72rem;         /* shell max width, padding included (= the wide breakpoint) */
+  --size-editor-min: 12rem;   /* transcription editor min height */
+  --size-scan-share: 32%;     /* scan column share of the row, between --size-scan-min and --size-scan */
+  --size-viewport: 100dvh;    /* capture screen min height (dynamic, keyboard-safe) */
+  --ratio-scan: 3 / 4;        /* reserved scan frame ratio (and sheet stand-ins) */
+
+  /* Tier 2: semantic aliases (roles, not values) */
+  --background: var(--paper);
+  --surface: var(--paper-lift);          /* form fields, read-only link field */
+  --surface-tint: var(--paper-sunk);     /* hover, pressed, search match */
+  --text: var(--ink);
+  --text-muted: var(--ink-soft);
+  --text-note: var(--note-graphite);
+  --accent-solid: var(--accent);         /* primary fill. Muted blue-black ink; never the flag red */
+  --accent-solid-hover: var(--accent-deep);
+  --on-accent-solid: var(--on-accent);
+  --link: var(--accent);
+  --link-hover: var(--accent-deep);
+  --border: var(--rule);                 /* frame, legend, input, button, note line */
+  --border-strong: var(--ink-soft);      /* hover border (keeps hover off the 3.04:1 pair) */
+  --border-faint: var(--rule-faint);     /* table row separators only */
+  --border-error: var(--ink);            /* with --rule-firm; never red */
+  --focus: var(--focus-ring);
+
+  /* Tier 3: component tokens */
+  --button-height: var(--size-touch);
+  --button-height-lg: calc(var(--size-touch) + var(--space-3));
+  --button-pad-x: var(--space-5);
+  --button-radius: var(--radius-control);
+  --button-primary-bg: var(--accent-solid);
+  --button-primary-fg: var(--on-accent-solid);
+  --button-primary-border: var(--accent-solid);
+  --button-primary-bg-hover: var(--accent-solid-hover);
+  --button-primary-border-hover: var(--accent-solid-hover);
+  --button-secondary-bg: var(--background);
+  --button-secondary-fg: var(--text);
+  --button-secondary-border: var(--border);
+  --button-secondary-bg-hover: var(--surface-tint);
+  --button-secondary-border-hover: var(--border-strong);
+  --button-text-fg: var(--link);
+  --button-text-fg-hover: var(--link-hover);
+  --button-text-bg-hover: var(--surface-tint);
+  --button-disabled-bg: var(--background);
+  --button-disabled-fg: var(--text-muted);
+  --button-disabled-border: var(--border);
+
+  --field-bg: var(--surface);
+  --field-fg: var(--text);
+  --field-border: var(--border);
+  --field-border-hover: var(--border-strong);
+  --field-border-error: var(--border-error);
+  --field-placeholder: var(--text-muted);
+  --field-disabled-bg: var(--surface-tint);
+  --field-disabled-fg: var(--text-muted);
+
+  --flag-bg-hover: var(--surface-tint);
+  --flag-ring: var(--focus);
+
+  --note-rule: var(--border);
+  --note-fg: var(--text-note);
+  --note-meta: var(--text-muted);
+
+  --status-saved: var(--text);           /* "Saved", for about 4s, then --status-quiet */
+  --status-quiet: var(--text-muted);
+  --status-failed: var(--text);          /* with the firm ink rule */
+
+  --confirm-gap: var(--space-3);
+  --share-gap: var(--space-4);
+  --shell-pad-x: var(--space-4);
+}
+@media (min-width: 48rem) { :root { --shell-pad-x: var(--space-5); } }
+@media (min-width: 72rem) { :root { --shell-pad-x: var(--space-6); } }
+
+/* Letter archive, Phase 5 component CSS. Tokens only (DESIGN.md tiers 2 and 3).
+   No hex, px, rem, em or ch literals; the only literals in @media are the two named
+   breakpoints: pair 48rem, wide 72rem. Mobile-first (min-width only).
+   ".is-hover" and ".is-focus" mirror :hover and :focus-visible for the component sheet only;
+   production drops them. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-block-end: var(--space-8); }
+body {
+  margin: 0; background: var(--background); color: var(--text);
+  font: var(--weight-regular) var(--text-base)/var(--leading-ui) var(--font-sans);
+}
+h1, h2, h3, p { margin: 0; }
+:is(a, button, input, select, textarea, [tabindex]):is(:focus-visible, .is-focus) {
+  outline: var(--rule-firm) var(--rule-style) var(--focus);
+  outline-offset: var(--focus-offset);
+}
+a { color: var(--link); text-decoration: underline; text-decoration-thickness: var(--rule-hair); text-underline-offset: var(--space-1); }
+@media (hover: hover) { a:is(:hover, .is-hover) { color: var(--link-hover); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Headings: serif is the book voice (section and letter titles), sans elsewhere */
+.h-screen { font: var(--weight-strong) var(--text-2xl)/var(--leading-heading) var(--font-serif); }
+.h-letter { font: var(--weight-strong) var(--text-3xl)/var(--leading-heading) var(--font-serif); }
+@media (min-width: 48rem) { .h-letter { font-size: var(--text-4xl); } }
+
+/* Legend heading: the signature move */
+.legend {
+  display: flex; align-items: center; gap: var(--space-3);
+  margin: var(--space-7) 0 var(--space-5);
+  font: var(--weight-strong) var(--text-xl)/var(--leading-heading) var(--font-serif);
+}
+.legend::before, .legend::after { content: ""; border-top: var(--rule-hair) var(--rule-style) var(--border); }
+.legend::before { flex: 0 0 var(--space-5); }
+.legend::after { flex: 1 1 var(--space-5); min-width: var(--space-5); }
+
+/* Buttons */
+.btn {
+  --btn-bg: var(--button-secondary-bg); --btn-fg: var(--button-secondary-fg); --btn-border: var(--button-secondary-border);
+  --btn-bg-hover: var(--button-secondary-bg-hover); --btn-border-hover: var(--button-secondary-border-hover); --btn-fg-hover: var(--btn-fg);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: var(--button-height); padding: 0 var(--button-pad-x);
+  border: var(--rule-hair) var(--rule-style) var(--btn-border); border-radius: var(--button-radius);
+  background: var(--btn-bg); color: var(--btn-fg);
+  font: var(--weight-strong) var(--text-base)/var(--leading-ui) var(--font-sans);
+  text-decoration: none; cursor: pointer;
+  transition: background-color var(--motion-state) var(--motion-ease), border-color var(--motion-state) var(--motion-ease), color var(--motion-state) var(--motion-ease);
+}
+.btn--primary {
+  --btn-bg: var(--button-primary-bg); --btn-fg: var(--button-primary-fg); --btn-border: var(--button-primary-border);
+  --btn-bg-hover: var(--button-primary-bg-hover); --btn-border-hover: var(--button-primary-border-hover);
+}
+.btn--text {
+  --btn-bg: transparent; --btn-fg: var(--button-text-fg); --btn-border: transparent;
+  --btn-bg-hover: var(--button-text-bg-hover); --btn-border-hover: transparent; --btn-fg-hover: var(--button-text-fg-hover);
+  padding: 0 var(--space-3); font-weight: var(--weight-regular);
+  text-decoration: underline; text-decoration-thickness: var(--rule-hair); text-underline-offset: var(--space-1);
+}
+.btn--block { display: flex; width: 100%; }
+.btn--phone-block { display: flex; width: 100%; }
+@media (min-width: 48rem) { .btn--phone-block { display: inline-flex; width: auto; } }
+.btn--lg { min-height: var(--button-height-lg); font-size: var(--text-lg); }
+@media (hover: hover) {
+  .btn:not(:disabled, [aria-disabled="true"]):is(:hover, .is-hover) { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); color: var(--btn-fg-hover); }
+}
+.btn:not(:disabled, [aria-disabled="true"]):active { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); color: var(--btn-fg-hover); }
+.btn:is(:disabled, [aria-disabled="true"]) {
+  background: var(--button-disabled-bg); color: var(--button-disabled-fg); border-color: var(--button-disabled-border);
+  cursor: not-allowed; text-decoration: none;
+}
+.btn--text:is(:disabled, [aria-disabled="true"]) { border-color: transparent; }
+.note__actions .btn--text, .share__off .btn--text { margin-inline-start: calc(-1 * var(--space-3)); }
+.reason { margin-block-start: var(--space-2); font-size: var(--text-sm); color: var(--text-muted); }
+
+/* Form fields */
+.field { display: grid; gap: var(--space-2); margin-block-end: var(--space-4); }
+.field__label { font-weight: var(--weight-strong); color: var(--text); }
+.field__hint { font-size: var(--text-sm); color: var(--text-muted); }
+.field__error { font-size: var(--text-sm); color: var(--text); }
+.field__error b { font-weight: var(--weight-strong); }
+.input, .select, .textarea {
+  width: 100%; min-height: var(--button-height); padding: var(--space-3);
+  background: var(--field-bg); color: var(--field-fg);
+  border: var(--rule-hair) var(--rule-style) var(--field-border); border-radius: var(--radius-control);
+  font: var(--weight-regular) var(--text-base)/var(--leading-ui) var(--font-sans);
+  scroll-margin-block: var(--space-8);
+  transition: border-color var(--motion-state) var(--motion-ease);
+}
+.input::placeholder, .textarea::placeholder { color: var(--field-placeholder); opacity: 1; }
+@media (hover: hover) { :is(.input, .select, .textarea):not(:disabled):is(:hover, .is-hover) { border-color: var(--field-border-hover); } }
+:is(.input, .select, .textarea):disabled { background: var(--field-disabled-bg); color: var(--field-disabled-fg); cursor: not-allowed; }
+.field--error :is(.input, .select, .textarea) {
+  border-width: var(--rule-firm); border-color: var(--field-border-error);
+  padding: calc(var(--space-3) - var(--rule-firm) + var(--rule-hair));
+}
+.textarea { resize: vertical; }
+.textarea--reading {
+  min-height: var(--size-editor-min);
+  font: var(--weight-regular) var(--text-reading)/var(--leading-reading) var(--font-serif);
+}
+
+/* Messages and status lines */
+.msg { padding-inline-start: var(--space-3); font-size: var(--text-sm); color: var(--text); }
+.msg--error { border-inline-start: var(--rule-firm) var(--rule-style) var(--border-error); }
+.msg--error b { font-weight: var(--weight-strong); }
+.status { font: var(--weight-regular) var(--text-sm)/var(--leading-ui) var(--font-sans); color: var(--text-muted); }
+.status--draft { color: var(--status-draft); }
+.status--reviewed { color: var(--status-reviewed); font-weight: var(--weight-strong); }
+.status--none, .status--saving, .status--shared { color: var(--status-saving); }
+.status--saved { color: var(--status-saved); transition: color var(--motion-state) var(--motion-ease); }
+.status--saved.is-quiet { color: var(--status-quiet); }
+.status--failed { color: var(--status-failed); padding-inline-start: var(--space-3); border-inline-start: var(--rule-firm) var(--rule-style) var(--border-error); }
+.status--failed b { font-weight: var(--weight-strong); }
+.status--xs { font-size: var(--text-xs); }
+
+/* Flagged word (the base .flag is the Phase 4 style) */
+.flag--owner { cursor: pointer; border-radius: var(--radius-control); }
+@media (hover: hover) { .flag--owner:is(:hover, .is-hover) { background: var(--flag-bg-hover); } }
+.flag--owner:is(:focus-visible, .is-focus, [aria-pressed="true"]) { outline: var(--rule-firm) var(--rule-style) var(--flag-ring); outline-offset: var(--rule-hair); }
+.flag-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-block-start: var(--space-2); }
+.flag-bar__word { font: var(--weight-regular) var(--text-reading)/var(--leading-ui) var(--font-serif); }
+
+/* Note with attribution */
+.note { margin: 0 0 var(--space-5); padding-inline-start: var(--space-4); border-inline-start: var(--rule-hair) var(--rule-style) var(--note-rule); }
+.note__text { font: italic var(--weight-regular) var(--text-sm)/var(--leading-note) var(--font-serif); color: var(--note-fg); }
+.note__meta { margin-block-start: var(--space-2); font: var(--weight-regular) var(--text-xs)/var(--leading-ui) var(--font-sans); color: var(--note-meta); }
+.note__actions { margin-block-start: var(--space-1); }
+.notes-empty { color: var(--text-muted); }
+
+/* Inline confirm */
+.confirm { display: grid; gap: var(--confirm-gap); }
+.confirm__q { color: var(--text); }
+.confirm__actions { display: flex; flex-wrap: wrap; gap: var(--confirm-gap); }
+.confirm__actions .btn { flex: 1 1 100%; }
+@media (min-width: 48rem) { .confirm__actions .btn { flex: 0 0 auto; } }
+
+/* Share-link controls */
+.share { display: grid; gap: var(--share-gap); }
+.share__row { display: grid; gap: var(--space-3); }
+.share__off { margin-block-start: var(--space-6); }
+@media (min-width: 48rem) { .share__row { grid-template-columns: 1fr auto; align-items: center; } }
+
+/* Scan frame and the page row (margin track) */
+.scan-ph { aspect-ratio: var(--ratio-scan); }
+.scan { display: block; border: var(--rule-hair) var(--rule-style) var(--border); border-radius: var(--radius-none); background: none; }
+.scan > * { display: block; width: 100%; }
+.page-row { display: grid; gap: var(--space-4); margin-block-end: var(--space-7); }
+.page-row__track { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font: var(--weight-regular) var(--text-xs)/var(--leading-ui) var(--font-sans); color: var(--text-muted); }
+.page-row__text { font: var(--weight-regular) var(--text-reading)/var(--leading-reading) var(--font-serif); max-width: var(--measure-reading); }
+.page-row__text p + p { margin-block-start: var(--space-4); }
+@media (min-width: 48rem) {
+  .page-row { grid-template-columns: clamp(var(--size-scan-min), var(--size-scan-share), var(--size-scan)) minmax(0, 1fr); column-gap: var(--space-5); }
+  .page-row__track { grid-column: 1 / -1; }
+  .page-row__text { padding-inline-start: var(--space-5); border-inline-start: var(--rule-hair) var(--rule-style) var(--border); }
+}
+@media (min-width: 72rem) {
+  .page-row { grid-template-columns: clamp(var(--size-scan-min), var(--size-scan-share), var(--size-scan)) minmax(0, 1fr) var(--size-track); }
+  .page-row__track { grid-column: 3; grid-row: 1; flex-direction: column; align-content: start; }
+}
+mark { background: var(--surface-tint); color: var(--text); font-weight: var(--weight-strong); }
+
+/* Shells */
+.shell {
+  max-width: var(--size-page); margin-inline: auto;
+  padding: var(--space-6) max(var(--shell-pad-x), env(safe-area-inset-right)) max(var(--space-8), env(safe-area-inset-bottom)) max(var(--shell-pad-x), env(safe-area-inset-left));
+}
+@media (min-width: 72rem) { .shell { padding-block-start: var(--space-8); } }
+.shell > * + * { margin-block-start: var(--space-4); }
+.shell .notes { max-width: var(--measure-reading); }
+.nav { display: flex; align-items: center; gap: var(--space-1); }
+.nav a { display: inline-flex; align-items: center; min-height: var(--size-touch); padding: 0 var(--space-3); color: var(--link); }
+.nav .brand { margin-inline-end: auto; padding-inline-start: 0; color: var(--text); font-weight: var(--weight-strong); text-decoration: none; }
+.nav [aria-current="page"] { font-weight: var(--weight-strong); }
+.sr-only { position: absolute; opacity: 0; width: var(--space-1); height: var(--space-1); overflow: hidden; white-space: nowrap; }
+.file-btn { position: relative; }
+.file-btn:is(.is-focus, :has(input:focus-visible)) { outline: var(--rule-firm) var(--rule-style) var(--focus); outline-offset: var(--focus-offset); }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.table th { text-align: start; font-weight: var(--weight-strong); padding: var(--space-3) var(--space-3) var(--space-3) 0; }
+.table td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-top: var(--rule-hair) var(--rule-style) var(--border-faint); }
+
+/* Capture variant: same tokens, layout only */
+.capture {
+  min-height: var(--size-viewport); display: grid; align-content: start; gap: var(--space-5);
+  max-width: var(--size-form); margin-inline: auto;
+  padding: var(--space-5) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-5), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+}
+.capture h1 { font: var(--weight-strong) var(--text-2xl)/var(--leading-heading) var(--font-sans); }
+.capture .btn { width: 100%; min-height: var(--button-height-lg); font-size: var(--text-lg); }
+
+/* Component sheet only. Tokens only, like components.css. */
+.sheet { max-width: var(--size-page); margin-inline: auto; padding: var(--space-5) var(--shell-pad-x) var(--space-8); }
+.sheet > section { margin-block-end: var(--space-7); }
+.sheet > h1 { font: var(--weight-strong) var(--text-2xl)/var(--leading-heading) var(--font-serif); }
+.sheet .lede { color: var(--text-muted); margin-block: var(--space-2) var(--space-5); max-width: var(--measure-reading); }
+.grid { display: grid; gap: var(--space-5); }
+@media (min-width: 48rem) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.spec { display: grid; gap: var(--space-2); align-content: start; min-width: 0; }
+.spec__label { font: var(--weight-regular) var(--text-xs)/var(--leading-ui) var(--font-sans); color: var(--text-muted); }
+.sw { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.sw span { display: block; min-width: var(--size-touch); padding: var(--space-3); border: var(--rule-hair) var(--rule-style) var(--border); font-size: var(--text-xs); }
+.sw .s-bg { background: var(--background); } .sw .s-surface { background: var(--surface); } .sw .s-tint { background: var(--surface-tint); }
+.sw .s-accent { background: var(--accent-solid); color: var(--on-accent-solid); }
+.ph-light { aspect-ratio: var(--ratio-scan); background: var(--surface); }
+.ph-dark { aspect-ratio: var(--ratio-scan); background: var(--text); }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.stack > * + * { margin-block-start: var(--space-3); }
+.frame { padding-block-start: var(--space-3); }
+#capture-screen .capture { min-height: 0; padding-inline: 0; }
+.spec > .btn { justify-self: start; }
+.frame > * + * { margin-block-start: var(--space-3); }
+
+</style></head><body>
+<main class="sheet">
+<h1>Letter archive: component sheet (Phase 5)</h1>
+<p class="lede">Every component in each state, from DESIGN.md tokens only. Hover and focus are forced with mirror classes. Fonts are the Georgia and Arial fallbacks (Literata and Source Sans 3 are not installed here).</p>
+
+<section id="tokens">
+<h2 class="legend">Semantic tier</h2>
+<div class="sw"><span class="s-bg">--background</span><span class="s-surface">--surface</span><span class="s-tint">--surface-tint</span><span class="s-accent">--accent-solid</span><span>--text</span><span class="status status--none">--text-muted</span><span class="note__text">--text-note</span></div>
+</section>
+
+<section id="buttons">
+<h2 class="legend">Buttons</h2>
+<div class="grid grid--3">
+<div class="spec"><span class="spec__label">primary: default</span><button class="btn btn--primary" type="button">Update details</button></div>
+<div class="spec"><span class="spec__label">primary: hover</span><button class="btn btn--primary is-hover" type="button">Update details</button></div>
+<div class="spec"><span class="spec__label">primary: focus</span><button class="btn btn--primary is-focus" type="button">Update details</button></div>
+<div class="spec"><span class="spec__label">primary: disabled, with reason</span><div><button class="btn btn--primary" type="button" disabled aria-disabled="true" aria-describedby="r1">Create link</button><p class="reason" id="r1">Add at least one page before sharing.</p></div></div>
+<div class="spec"><span class="spec__label">primary: loading</span><button class="btn btn--primary" type="button" disabled aria-disabled="true" aria-busy="true">Adding</button></div>
+<div class="spec"><span class="spec__label">primary: pressed = hover look</span><button class="btn btn--primary is-hover" type="button">Add note</button></div>
+<div class="spec"><span class="spec__label">secondary: default</span><button class="btn" type="button">Copy link</button></div>
+<div class="spec"><span class="spec__label">secondary: hover</span><button class="btn is-hover" type="button">Copy link</button></div>
+<div class="spec"><span class="spec__label">secondary: focus</span><button class="btn is-focus" type="button">Copy link</button></div>
+<div class="spec"><span class="spec__label">secondary: disabled</span><button class="btn" type="button" disabled aria-disabled="true">Next uncertain word</button></div>
+<div class="spec"><span class="spec__label">text: default</span><button class="btn btn--text" type="button">Remove</button></div>
+<div class="spec"><span class="spec__label">text: hover</span><button class="btn btn--text is-hover" type="button">Remove</button></div>
+<div class="spec"><span class="spec__label">text: focus</span><button class="btn btn--text is-focus" type="button">Remove</button></div>
+<div class="spec"><span class="spec__label">text: disabled</span><button class="btn btn--text" type="button" disabled aria-disabled="true">Remove</button></div>
+<div class="spec"><span class="spec__label">file button: default</span><label class="btn file-btn" for="fb1">Take a photo<input class="sr-only" id="fb1" type="file" accept="image/*"></label></div>
+<div class="spec"><span class="spec__label">file button: hover</span><label class="btn file-btn is-hover" for="fb2">Take a photo<input class="sr-only" id="fb2" type="file" accept="image/*"></label></div>
+<div class="spec"><span class="spec__label">file button: focus (input focused)</span><label class="btn file-btn is-focus" for="fb3">Take a photo<input class="sr-only" id="fb3" type="file" accept="image/*"></label></div>
+<div class="spec"><span class="spec__label">file button: disabled, with reason</span><div><label class="btn file-btn" for="fb4" aria-disabled="true">Take a photo<input class="sr-only" id="fb4" type="file" accept="image/*" disabled aria-describedby="r4"></label><p class="reason" id="r4">The code has expired. Make a new one on the computer.</p></div></div>
+</div>
+</section>
+
+<section id="fields">
+<h2 class="legend">Form fields</h2>
+<div class="grid">
+<div class="field"><label class="field__label" for="f1">Sender</label><input class="input" id="f1" value="Margaret"><span class="spec__label">default</span></div>
+<div class="field"><label class="field__label" for="f2">Sender</label><input class="input is-hover" id="f2" value="Margaret"><span class="spec__label">hover</span></div>
+<div class="field"><label class="field__label" for="f3">Sender</label><input class="input is-focus" id="f3" value="Margaret"><span class="spec__label">focus</span></div>
+<div class="field"><label class="field__label" for="f4">Sender</label><input class="input" id="f4" placeholder="Who wrote it?"><span class="spec__label">placeholder (hint only)</span></div>
+<div class="field"><label class="field__label" for="f5">Date</label><input class="input" id="f5" value="1944-03-02" disabled aria-describedby="h5"><span class="field__hint" id="h5">Set after the letter is reviewed.</span><span class="spec__label">disabled, with reason</span></div>
+<div class="field field--error"><label class="field__label" for="f6">Add a note</label><textarea class="textarea" id="f6" aria-invalid="true" aria-describedby="e6" rows="2"></textarea><span class="field__error" id="e6"><b>Error:</b> write a note first, then press Add note.</span><span class="spec__label">error</span></div>
+<div class="field"><label class="field__label" for="f7">Your name</label><input class="input" id="f7" value="Aunt Jo"><span class="field__hint">Posting as Aunt Jo. Not you?</span><span class="spec__label">remembered name variant</span></div>
+<div class="field"><label class="field__label" for="f8">Link</label><input class="input" id="f8" readonly value="https://example.org/s/Xk3pQ9"><span class="spec__label">read-only (share link, selects all on focus)</span></div>
+<div class="field"><label class="field__label" for="f9">Transcription</label><textarea class="textarea textarea--reading" id="f9" rows="3" placeholder="Not transcribed yet"></textarea><span class="spec__label">transcription editor: empty</span></div>
+</div>
+</section>
+
+<section id="flag">
+<h2 class="legend">Flagged word</h2>
+<div class="grid">
+<div class="spec"><span class="spec__label">relative: static (screen 9)</span><p class="page-row__text">We reached <span class="flag">Ballarat</span> on the second day and <span class="flag">Ellen</span> met us.</p></div>
+<div class="spec"><span class="spec__label">owner: default, hover, selected, cleared</span><p class="page-row__text">We reached <span class="flag flag--owner" tabindex="0">Ballarat</span>, then <span class="flag flag--owner is-hover" tabindex="0">Ellen</span> and <span class="flag flag--owner" tabindex="0" aria-pressed="true">Tom</span> met us; <span>Coburg</span> was checked.</p></div>
+<div class="spec"><span class="spec__label">owner: flag bar (opens when a word is selected; no hover needed)</span><div class="flag-bar"><span class="flag-bar__word">Tom</span><button class="btn" type="button">Mark checked</button><button class="btn" type="button">Next uncertain word</button></div><p class="status status--saved">Word checked. 2 uncertain words left.</p></div>
+<div class="spec"><span class="spec__label">key (screen 9, once)</span><p class="status">Words with a wavy underline, like <span class="flag">this</span>, are ones the software was unsure of.</p></div>
+</div>
+</section>
+
+<section id="note">
+<h2 class="legend">Notes</h2>
+<div class="grid">
+<div class="spec"><span class="spec__label">default (relative)</span><div class="note"><p class="note__text">Ellen was my grandmother's sister. The farm was sold in 1951.</p><p class="note__meta">Aunt Jo, 3 Dec 2026</p></div></div>
+<div class="spec"><span class="spec__label">owner: Remove always visible (touch-safe)</span><div class="note"><p class="note__text">Ellen was my grandmother's sister.</p><p class="note__meta">Aunt Jo, 3 Dec 2026</p><div class="note__actions"><button class="btn btn--text" type="button">Remove</button></div></div></div>
+<div class="spec"><span class="spec__label">owner: remove confirm</span><div class="note"><p class="note__text">Ellen was my grandmother's sister.</p><p class="note__meta">Aunt Jo, 3 Dec 2026</p><div class="confirm" role="group" aria-label="Remove this note"><p class="confirm__q">Remove this note? It can't be undone.</p><div class="confirm__actions"><button class="btn" type="button">Yes, remove</button><button class="btn btn--primary is-focus" type="button">Keep</button></div></div></div></div>
+<div class="spec"><span class="spec__label">owner: remove failed</span><div class="note"><p class="note__text">Ellen was my grandmother's sister.</p><p class="note__meta">Aunt Jo, 3 Dec 2026</p><p class="msg msg--error"><b>Error:</b> couldn't remove this note. Try again.</p><div class="note__actions"><button class="btn btn--text" type="button">Remove</button></div></div></div>
+<div class="spec"><span class="spec__label">empty</span><p class="notes-empty">No notes yet.</p></div>
+</div>
+</section>
+
+<section id="status">
+<h2 class="legend">Status line, one per value</h2>
+<div class="grid grid--3">
+<div class="spec"><span class="spec__label">Draft</span><p class="status status--draft">Transcribed by software; not yet checked</p></div>
+<div class="spec"><span class="spec__label">Reviewed</span><p class="status status--reviewed">Checked by the owner</p></div>
+<div class="spec"><span class="spec__label">Not transcribed yet</span><p class="status status--none">Not transcribed yet</p></div>
+<div class="spec"><span class="spec__label">Saving</span><p class="status status--saving" role="status">Saving</p></div>
+<div class="spec"><span class="spec__label">Saved (first 4s)</span><p class="status status--saved" role="status">Saved</p></div>
+<div class="spec"><span class="spec__label">Saved (quiet)</span><p class="status status--saved is-quiet">Saved</p></div>
+<div class="spec"><span class="spec__label">Not saved</span><p class="status status--failed" role="alert"><b>Not saved.</b> Your text is still here. Keep typing, or try again.</p></div>
+<div class="spec"><span class="spec__label">Shared</span><p class="status status--shared status--xs">Shared</p></div>
+<div class="spec"><span class="spec__label">search match</span><p>A walk to <mark>Ballarat</mark> and back.</p></div>
+</div>
+</section>
+
+<section id="confirm">
+<h2 class="legend">Inline confirm</h2>
+<div class="grid">
+<div class="spec"><span class="spec__label">trigger</span><div><button class="btn btn--text" type="button">Turn off link</button></div></div>
+<div class="spec"><span class="spec__label">confirming (Keep focused)</span><div class="confirm" role="group" aria-label="Turn off link"><p class="confirm__q">Turn off this link? Anyone who has it won't be able to open the letter. Notes are kept.</p><div class="confirm__actions"><button class="btn" type="button">Yes, turn off</button><button class="btn btn--primary is-focus" type="button">Keep</button></div></div></div>
+<div class="spec"><span class="spec__label">working</span><div class="confirm__actions"><button class="btn" type="button" disabled aria-disabled="true" aria-busy="true">Turning off</button><button class="btn btn--primary" type="button" disabled aria-disabled="true">Keep</button></div></div>
+<div class="spec"><span class="spec__label">Delete / Keep (screen 1)</span><div class="confirm" role="group" aria-label="Delete this letter"><p class="confirm__q">Delete this letter and its pages? It can't be undone.</p><div class="confirm__actions"><button class="btn" type="button">Yes, delete</button><button class="btn btn--primary" type="button">Keep</button></div></div></div>
+</div>
+</section>
+
+<section id="share">
+<h2 class="legend">Share-link controls</h2>
+<div class="grid">
+<div class="spec"><span class="spec__label">not shared</span><div class="share"><p>This letter isn't shared.</p><div><button class="btn btn--primary btn--phone-block" type="button">Create link</button></div></div></div>
+<div class="spec"><span class="spec__label">shared</span><div class="share"><div class="share__row"><input class="input" readonly value="https://example.org/s/Xk3pQ9" aria-label="Share link"><button class="btn" type="button">Copy link</button></div><div><button class="btn btn--phone-block" type="button">Share</button></div><p class="status">Created 10 Dec 2026</p><div class="share__off"><button class="btn btn--text" type="button">Turn off link</button></div></div></div>
+<div class="spec"><span class="spec__label">copied</span><div class="share"><div class="share__row"><input class="input" readonly value="https://example.org/s/Xk3pQ9" aria-label="Share link"><button class="btn" type="button">Copied</button></div><p class="status status--saved" role="status">Link copied</p></div></div>
+<div class="spec"><span class="spec__label">turned off</span><div class="share"><p>The link is turned off.</p><div><button class="btn btn--primary btn--phone-block" type="button">Create a new link</button></div></div></div>
+<div class="spec"><span class="spec__label">no pages (disabled with reason)</span><div><button class="btn btn--primary" type="button" disabled aria-disabled="true" aria-describedby="r2">Create link</button><p class="reason" id="r2">Add at least one page before sharing.</p></div></div>
+<div class="spec"><span class="spec__label">error</span><div class="share"><p class="msg msg--error" role="alert"><b>Error:</b> couldn't turn off the link. It is still on.</p><div><button class="btn btn--text" type="button">Turn off link</button></div></div></div>
+</div>
+</section>
+
+<section id="detail-screen">
+<h2 class="legend">Laptop detail screen (surface treatments, 12)</h2>
+<div class="frame">
+<p><a href="#detail-screen">All letters</a></p>
+<h3 class="h-letter">Margaret to Ellen, 2 March 1944</h3>
+<p class="status status--draft">Transcribed by software; not yet checked</p>
+<div class="grid">
+<div class="field"><label class="field__label" for="d1">Sender</label><input class="input" id="d1" value="Margaret"></div>
+<div class="field field--error"><label class="field__label" for="d2">Date</label><input class="input" id="d2" value="March" aria-invalid="true" aria-describedby="d2e"><span class="field__error" id="d2e"><b>Error:</b> use a full date, like 1944-03-02.</span></div>
+</div>
+<div class="row"><button class="btn btn--primary btn--phone-block" type="button">Update details</button><button class="btn btn--phone-block" type="button">Next uncertain word</button></div>
+<h4 class="legend">Page 1 of 2</h4>
+<div class="page-row">
+<p class="page-row__track"><span>Saved</span><span>2 uncertain words</span><a href="#detail-screen">Open page larger</a></p>
+<a class="scan" href="#detail-screen" aria-label="Open page 1 larger"><div class="ph-light scan-ph"></div></a>
+<div class="page-row__text"><div class="textarea textarea--reading" role="textbox" aria-multiline="true" aria-label="Transcription, page 1" tabindex="0">We reached <span class="flag flag--owner">Ballarat</span> on the second day. <span class="flag flag--owner">Ellen</span> met us at the station.</div><p class="status status--saved">Saved</p></div>
+</div>
+<h4 class="legend">Notes</h4>
+<div class="notes"><div class="note"><p class="note__text">The farm was sold in 1951.</p><p class="note__meta">Aunt Jo, 3 Dec 2026</p></div></div>
+</div>
+</section>
+
+<section id="shell">
+<h2 class="legend">Shared-view shell (bare layout), with a dark scan</h2>
+<div class="frame">
+<h3 class="h-letter">Margaret to Ellen, 2 March 1944</h3>
+<p class="status status--draft">Transcribed by software; not yet checked</p>
+<h4 class="legend">Page 2 of 2</h4>
+<div class="page-row">
+<p class="page-row__track"><span>2 March 1944</span><a href="#shell">Open page larger</a></p>
+<a class="scan" href="#shell" aria-label="Open page 2 larger"><div class="ph-dark scan-ph"></div></a>
+<div class="page-row__text"><p>The house is quiet now that <span class="flag">Tom</span> has gone north.</p><p>Write soon and tell me about the harvest.</p></div>
+</div>
+<p class="reason">Image failed: "Page image unavailable. This link may have been turned off. Ask the person who sent it for a new link."</p>
+</div>
+</section>
+
+<section id="capture-screen">
+<h2 class="legend">Capture variant (phone screens 7 and 8), shared tokens only</h2>
+<div class="capture">
+<h1>Photograph each page</h1>
+<p>Take one photo per page, in order.</p>
+<p class="msg msg--error" role="alert"><b>Error:</b> the photos were not sent. Take them again.</p>
+<label class="btn btn--lg file-btn" for="cam">Take a photo<input class="sr-only" id="cam" type="file" accept="image/*" capture="environment"></label>
+<p class="status" role="status">2 photos ready. Take the next page, or tap Send.</p>
+<button class="btn btn--primary btn--lg" type="button">Send</button>
+<button class="btn btn--text" type="button">Start over</button>
+</div>
+</section>
+</main>
+</body></html>
