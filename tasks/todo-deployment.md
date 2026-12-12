@@ -63,7 +63,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Verify: tests green. On the preview, upload a small image through the existing form and view it as its owner. Another user gets 404.
   - Files: `storage.py`, `app.py`, `requirements.txt`, `tests/test_storage.py`
 
-- [ ] T10: Laptop upload goes straight to Blob
+- [x] T10: Laptop upload goes straight to Blob
   - Acceptance: `api/blob-token.ts` (`@vercel/blob` `handleUpload`) issues a client-upload token only when it can verify Flask's signed session cookie with `SECRET_KEY`, scoped to a temporary prefix for that user, a size cap and allowed content types. `upload.html` and a new `static/upload.js` send each file to Blob, then post the pathnames, sender, recipient and date. A new route fetches the blobs and runs the existing `create_letter_from_uploads` rules (extension, signature, PDF-or-images, natural order, 25 MB total), stores final pages, and deletes the temporary blobs, including on failure. The old multipart route keeps working for local dev and tests.
   - Verify: a test signs a cookie with Flask and checks the TS function accepts it and rejects a tampered one (a small Node test). Tests also cover: no login gets no token, a pathname outside the prefix is rejected, rejected files leave no rows and no blobs, success creates pages in order. On the preview, a 10 MB multi-page PDF uploads and each page displays.
   - Files: `api/blob-token.ts`, `package.json`, `app.py`, `templates/upload.html`, `static/upload.js` (plus tests: `tests/test_upload.py`, a Node test)

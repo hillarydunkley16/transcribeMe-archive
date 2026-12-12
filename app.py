@@ -71,7 +71,8 @@ def file_too_large(error):
             return phone_response("phone_message.html", 404, title="Link expired", message=LINK_EXPIRED)
         return phone_response("phone_upload.html", 413, token=token,
                               error_message="Those photos are too large. The limit is 25 MB in total, so send fewer photos at a time.")
-    return render_template("upload.html", error_message="That file is too large. The limit is 25 MB."), 413
+    return render_template("upload.html", error_message="That file is too large. The limit is 25 MB.",
+                           direct_upload=storage.direct_uploads_enabled()), 413
 
 app.add_template_filter(search.highlight_markup, "highlight")
 
@@ -176,16 +177,77 @@ def details():
 @login_required
 def upload():
     if request.method == "GET":
-        return render_template("upload.html")
+        return render_template("upload.html", direct_upload=storage.direct_uploads_enabled())
     if request.method == "POST":
         try:
             letter_object, _ = create_letter_from_uploads(
                 session["user_id"], request.files.getlist("file"),
                 request.form.get("sender"), request.form.get("recipient"), request.form.get("date"))
         except UploadRejected as rejected:
-            return render_template("upload.html", error_message=rejected.message), rejected.status
+            return render_template("upload.html", error_message=rejected.message,
+                                   direct_upload=storage.direct_uploads_enabled()), rejected.status
         # Redirect so a refresh can't upload the letter again, and so the letter opens in the real editor
         return redirect(url_for("details", id=letter_object.id, uploaded=1))
+
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+DIRECT_UPLOAD_KEY = re.compile(r"tmp/u(\d+)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/([A-Za-z0-9._-]+\.(?:pdf|png|jpe?g))", re.IGNORECASE)
+
+
+class BlobUpload:
+    """A file that was uploaded to temporary storage, shaped like the uploads Flask receives from a form."""
+    def __init__(self, filename, data):
+        self.filename = filename
+        self.data = data
+
+    def read(self):
+        return self.data
+
+
+@app.route("/upload/direct", methods=["POST"])
+@login_required
+def upload_direct():
+    """The browser has uploaded the files to temporary Blob storage; file them as one letter.
+    The files are always deleted from temporary storage afterwards, whether or not the letter was accepted."""
+    body = request.get_json(silent=True)
+    keys = body.get("pathnames") if isinstance(body, dict) else None
+    if not isinstance(keys, list) or not all(isinstance(key, str) for key in keys):
+        return jsonify(error="Invalid request"), 400
+    if not keys:
+        return jsonify(error="Please choose a file."), 400
+
+    # Only this user's own temporary folder, and one batch at a time
+    matches = [DIRECT_UPLOAD_KEY.fullmatch(key) for key in keys]
+    if (not all(matches) or any(int(m.group(1)) != session["user_id"] for m in matches)
+            or len({m.group(2).lower() for m in matches}) != 1):
+        return jsonify(error="Those files could not be found. Please upload them again."), 400
+
+    try:
+        uploads, total = [], 0
+        for key, match in zip(keys, matches):
+            try:
+                data = storage.read_upload(key)
+            except storage.ScanNotFound:
+                return jsonify(error="Those files could not be found. Please upload them again."), 400
+            except storage.StorageError:
+                app.logger.error("Could not read the temporary uploads", exc_info=True)
+                return jsonify(error="Your files could not be saved right now. Please try again in a moment."), 503
+            total += len(data)
+            if total > MAX_UPLOAD_BYTES:
+                return jsonify(error="That is too large. The limit is 25 MB in total."), 413
+            uploads.append(BlobUpload(match.group(3), data))
+        try:
+            letter_object, _ = create_letter_from_uploads(
+                session["user_id"], uploads, body.get("sender"), body.get("recipient"), body.get("date"))
+        except UploadRejected as rejected:
+            return jsonify(error=rejected.message), rejected.status
+        return jsonify(redirect=url_for("details", id=letter_object.id, uploaded=1))
+    finally:
+        for key in keys:
+            try:
+                storage.delete_upload(key)
+            except Exception:
+                app.logger.warning("Could not delete temporary upload %s", key, exc_info=True)
+
 
 @app.route("/pair", methods=["POST"])
 @login_required

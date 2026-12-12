@@ -117,3 +117,27 @@ def test_blob_rejects_unsafe_keys_before_calling_the_sdk(blob, key):
         with pytest.raises(storage.ScanNotFound):
             call()
     assert blob.calls == []
+
+
+def test_blob_temporary_uploads_live_under_tmp_not_scans(blob):
+    key = "tmp/u7/3f2b8c1e-5d4a-4b7e-9c0d-1a2b3c4d5e6f/a.pdf"
+    blob.objects[key] = b"uploaded by the browser"
+    assert storage.read_upload(key) == b"uploaded by the browser"
+    storage.delete_upload(key)
+    assert key not in blob.objects
+    assert ("get", key, "private") in blob.calls and ("delete", key) in blob.calls
+
+
+def test_blob_read_failures_become_storage_errors(blob, monkeypatch):
+    def broken(*args, **kwargs):
+        raise ConnectionError("network down")
+    monkeypatch.setattr(blob, "get_blob", broken)
+    with pytest.raises(storage.StorageError):
+        storage.read_upload("tmp/u7/3f2b8c1e-5d4a-4b7e-9c0d-1a2b3c4d5e6f/a.pdf")
+
+
+def test_direct_uploads_are_only_enabled_for_the_blob_backend(monkeypatch):
+    monkeypatch.delenv("STORAGE_BACKEND", raising=False)
+    assert storage.direct_uploads_enabled() is False
+    monkeypatch.setenv("STORAGE_BACKEND", "blob")
+    assert storage.direct_uploads_enabled() is True

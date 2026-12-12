@@ -45,6 +45,27 @@ def read_scan(key):
     return _backend().read(key)
 
 
+# Temporary uploads: files the browser put in Blob before Flask has validated them. They live under "tmp/",
+# apart from the "scans/" area, and are deleted as soon as Flask has filed (or refused) them.
+def read_upload(key):
+    backend = _backend()
+    try:
+        return backend.read(key, area="uploads")
+    except ScanNotFound:
+        raise
+    except Exception as error:
+        raise StorageError(f"could not read {key}: {error}") from error
+
+
+def delete_upload(key):
+    _backend().delete(key, area="uploads")
+
+
+def direct_uploads_enabled():
+    """True when browsers should upload straight to Blob (only the blob backend can receive them)."""
+    return (os.environ.get("STORAGE_BACKEND", "").strip() or "local") == "blob"
+
+
 def delete_scan(key):
     _backend().delete(key)
 
@@ -76,7 +97,7 @@ class _local:
             f.write(data)
 
     @classmethod
-    def read(cls, key):
+    def read(cls, key, area=None):
         try:
             with open(cls._path(key), "rb") as f:
                 return f.read()
@@ -84,7 +105,7 @@ class _local:
             raise ScanNotFound(key)
 
     @classmethod
-    def delete(cls, key):
+    def delete(cls, key, area=None):
         path = cls._path(key)
         try:
             os.remove(path)
@@ -104,11 +125,11 @@ def _blob_sdk():
 
 
 class _blob:
-    PREFIX = "scans/"  # temporary upload blobs live elsewhere, so scans and uploads never mix
+    PREFIXES = {"scans": "scans/", "uploads": ""}  # temporary uploads (keys start "tmp/") never mix with scans
 
     @classmethod
-    def _name(cls, key):
-        return cls.PREFIX + "/".join(_parts(key))
+    def _name(cls, key, area="scans"):
+        return cls.PREFIXES[area] + "/".join(_parts(key))
 
     @classmethod
     def save(cls, key, data):
@@ -116,17 +137,17 @@ class _blob:
                              content_type=mimetypes.guess_type(key)[0] or "application/octet-stream")
 
     @classmethod
-    def read(cls, key):
+    def read(cls, key, area="scans"):
         from vercel.blob.errors import BlobNotFoundError
         try:
-            return _blob_sdk().get_blob(cls._name(key), access="private").body
+            return _blob_sdk().get_blob(cls._name(key, area), access="private").body
         except BlobNotFoundError:
             raise ScanNotFound(key)
 
     @classmethod
-    def delete(cls, key):
+    def delete(cls, key, area="scans"):
         from vercel.blob.errors import BlobNotFoundError
         try:
-            _blob_sdk().delete_blob(cls._name(key))
+            _blob_sdk().delete_blob(cls._name(key, area))
         except BlobNotFoundError:
             pass

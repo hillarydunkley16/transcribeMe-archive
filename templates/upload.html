@@ -6,7 +6,7 @@
    
    {% block main %}
    <h1>UPLOAD PAGE</h1>
-    <form action="/upload" method="post" enctype="multipart/form-data">
+    <form id="uploadForm" action="/upload" method="post" enctype="multipart/form-data"{% if direct_upload %} data-direct-upload="1" data-user-id="{{ session['user_id'] }}"{% endif %}>
         <input type = "file" name = "file" accept=".pdf,.png,.jpg,.jpeg" multiple>
         <input type = "text" name = "sender" placeholder="Sender">
         <input type = "text" name = "recipient" placeholder="Recipient">
@@ -23,6 +23,11 @@
        </div>
    </div>
    <script src="{{ url_for('static', filename='pair.js') }}" defer></script>
+   {% if direct_upload %}
+   <script src="{{ url_for('static', filename='vendor/blob-client.js') }}"></script>
+   <script src="{{ url_for('static', filename='upload.js') }}" defer></script>
+   {% endif %}
+   <p id="uploadStatus" role="status"></p>
    {% if error_message %}
     <p>{{ error_message }}</p>
    {% endif %}
