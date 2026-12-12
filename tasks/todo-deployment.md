@@ -68,7 +68,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Verify: a test signs a cookie with Flask and checks the TS function accepts it and rejects a tampered one (a small Node test). Tests also cover: no login gets no token, a pathname outside the prefix is rejected, rejected files leave no rows and no blobs, success creates pages in order. On the preview, a 10 MB multi-page PDF uploads and each page displays.
   - Files: `api/blob-token.ts`, `package.json`, `app.py`, `templates/upload.html`, `static/upload.js` (plus tests: `tests/test_upload.py`, a Node test)
 
-- [ ] T11: Phone upload goes straight to Blob
+- [x] T11: Phone upload goes straight to Blob
   - Acceptance: `api/blob-token.ts` issues a phone token only while the pairing is `waiting` and unexpired, and is scoped to a prefix for that pairing. `phone_upload.html` sends photos to Blob and posts pathnames. Images only. A failed upload releases the pairing so the phone can retry. The laptop's `/pair/<token>/status` poll still flips to `done`. The `Referrer-Policy` and `no-store` headers stay.
   - Verify: `tests/test_pairing.py` covers expired and spent tokens getting no upload token, release on rejection, and one winner for two simultaneous claims. On the preview, scan the QR code on a phone and upload two photos, each over 2 MB. The laptop page shows the letter.
   - Files: `app.py`, `templates/phone_upload.html`, `static/pair.js`, `pairing.py`, `tests/test_pairing.py`

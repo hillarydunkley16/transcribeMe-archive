@@ -57,6 +57,7 @@ LINK_EXPIRED = "This link has expired. Generate a new code on your computer."
 
 def phone_response(template, status=200, **context):
     """A phone page. The token is in the URL, so keep it out of Referer headers and caches."""
+    context.setdefault("direct_upload", storage.direct_uploads_enabled())
     response = make_response(render_template(template, **context), status)
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
@@ -203,14 +204,47 @@ class BlobUpload:
         return self.data
 
 
+def load_temporary_uploads(keys):
+    """Read the files a browser put in temporary storage. keys are already checked. Raises UploadRejected."""
+    uploads, total = [], 0
+    for key in keys:
+        try:
+            data = storage.read_upload(key)
+        except storage.ScanNotFound:
+            raise UploadRejected("Those files could not be found. Please upload them again.")
+        except storage.StorageError:
+            app.logger.error("Could not read the temporary uploads", exc_info=True)
+            raise UploadRejected("Your files could not be saved right now. Please try again in a moment.", 503)
+        total += len(data)
+        if total > MAX_UPLOAD_BYTES:
+            raise UploadRejected("That is too large. The limit is 25 MB in total.", 413)
+        uploads.append(BlobUpload(key.rsplit("/", 1)[1], data))
+    return uploads
+
+
+def delete_temporary_uploads(keys):
+    """Always called afterwards, whether or not the letter was accepted."""
+    for key in keys:
+        try:
+            storage.delete_upload(key)
+        except Exception:
+            app.logger.warning("Could not delete temporary upload %s", key, exc_info=True)
+
+
+def pathnames_from(body):
+    """The list of pathnames in a JSON body, or None if the body is not shaped right."""
+    keys = body.get("pathnames") if isinstance(body, dict) else None
+    return keys if isinstance(keys, list) and all(isinstance(key, str) for key in keys) else None
+
+
 @app.route("/upload/direct", methods=["POST"])
 @login_required
 def upload_direct():
     """The browser has uploaded the files to temporary Blob storage; file them as one letter.
     The files are always deleted from temporary storage afterwards, whether or not the letter was accepted."""
     body = request.get_json(silent=True)
-    keys = body.get("pathnames") if isinstance(body, dict) else None
-    if not isinstance(keys, list) or not all(isinstance(key, str) for key in keys):
+    keys = pathnames_from(body)
+    if keys is None:
         return jsonify(error="Invalid request"), 400
     if not keys:
         return jsonify(error="Please choose a file."), 400
@@ -222,31 +256,55 @@ def upload_direct():
         return jsonify(error="Those files could not be found. Please upload them again."), 400
 
     try:
-        uploads, total = [], 0
-        for key, match in zip(keys, matches):
-            try:
-                data = storage.read_upload(key)
-            except storage.ScanNotFound:
-                return jsonify(error="Those files could not be found. Please upload them again."), 400
-            except storage.StorageError:
-                app.logger.error("Could not read the temporary uploads", exc_info=True)
-                return jsonify(error="Your files could not be saved right now. Please try again in a moment."), 503
-            total += len(data)
-            if total > MAX_UPLOAD_BYTES:
-                return jsonify(error="That is too large. The limit is 25 MB in total."), 413
-            uploads.append(BlobUpload(match.group(3), data))
-        try:
-            letter_object, _ = create_letter_from_uploads(
-                session["user_id"], uploads, body.get("sender"), body.get("recipient"), body.get("date"))
-        except UploadRejected as rejected:
-            return jsonify(error=rejected.message), rejected.status
+        letter_object, _ = create_letter_from_uploads(
+            session["user_id"], load_temporary_uploads(keys), body.get("sender"), body.get("recipient"), body.get("date"))
         return jsonify(redirect=url_for("details", id=letter_object.id, uploaded=1))
+    except UploadRejected as rejected:
+        return jsonify(error=rejected.message), rejected.status
     finally:
-        for key in keys:
-            try:
-                storage.delete_upload(key)
-            except Exception:
-                app.logger.warning("Could not delete temporary upload %s", key, exc_info=True)
+        delete_temporary_uploads(keys)
+
+
+PHONE_UPLOAD_KEY = re.compile(r"tmp/m/([0-9a-f]{16})/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/([A-Za-z0-9._-]+\.(?:png|jpe?g))", re.IGNORECASE)
+
+
+@app.route("/m/<token>/direct", methods=["POST"])
+def phone_upload_direct(token):
+    """The phone has uploaded its photos to temporary Blob storage. The pairing token is its credential."""
+    body = request.get_json(silent=True)
+    keys = pathnames_from(body)
+    if keys is None or not keys:
+        return phone_json(dict(error="Invalid request" if keys is None else "Please choose a file."), 400)
+    # Only the folder made from this pairing's own token, images only, one batch. Checked before the link is spent.
+    folder = pairing.hash_token(token)[:16]
+    matches = [PHONE_UPLOAD_KEY.fullmatch(key) for key in keys]
+    if (not all(matches) or any(m.group(1) != folder for m in matches)
+            or len({m.group(2).lower() for m in matches}) != 1):
+        return phone_json(dict(error="Those photos could not be found. Please send them again."), 400)
+
+    claimed = pairing.claim_pairing(token)
+    if claimed is None:
+        delete_temporary_uploads(keys)  # they sit in this link's own folder; nothing will ever use them
+        return phone_json(dict(error=LINK_EXPIRED), 404)
+    pairing_id, user_id = claimed
+    try:
+        create_letter_from_uploads(
+            user_id, load_temporary_uploads(keys), "", "", "", images_only=True,
+            before_commit=lambda letter: pairing.finish_pairing(pairing_id, letter.id))
+    except UploadRejected as rejected:
+        pairing.release_pairing(pairing_id)
+        return phone_json(dict(error=rejected.message), rejected.status)
+    finally:
+        delete_temporary_uploads(keys)
+    return phone_json(dict(ok=True))
+
+
+def phone_json(payload, status=200):
+    response = jsonify(payload)
+    response.status_code = status
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.route("/pair", methods=["POST"])

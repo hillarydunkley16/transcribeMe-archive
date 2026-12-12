@@ -47,3 +47,55 @@ test("other file types are denied", () => {
     assert.throws(() => ask(`tmp/u7/${batch}/${name}`), UploadDenied, name);
   }
 });
+
+// ---- phone uploads: the pairing token is the credential ----
+import { createHash } from "node:crypto";
+import { authorizePhoneUpload } from "./authorize.js";
+
+const phoneToken = "a-one-time-pairing-token-from-the-qr-code";
+const folder = createHash("sha256").update(phoneToken).digest("hex").slice(0, 16);
+const waiting = async () => ({ status: "waiting", expires_at: f.now + 300 });
+const phone = (pathname: string, lookup: any = waiting, token: string | null = phoneToken) =>
+  authorizePhoneUpload({ token, pathname, lookup, nowSeconds: f.now });
+
+test("a phone with a waiting pairing gets image-only limits for its own folder", async () => {
+  const options = await phone(`tmp/m/${folder}/${batch}/photo_001.jpg`);
+  assert.deepEqual(options.allowedContentTypes, ["image/png", "image/jpeg"]);
+  assert.equal(options.maximumSizeInBytes, 25 * 1024 * 1024);
+  assert.equal(options.allowOverwrite, false);
+  assert.equal(options.ttlDays, 1);
+});
+
+test("the lookup is by the token's hash, never the raw token", async () => {
+  let asked = "";
+  await phone(`tmp/m/${folder}/${batch}/photo_001.jpg`, async (hash: string) => { asked = hash; return { status: "waiting", expires_at: f.now + 5 }; });
+  assert.equal(asked, createHash("sha256").update(phoneToken).digest("hex"));
+});
+
+test("unknown, claimed, done and expired pairings are denied", async () => {
+  const path = `tmp/m/${folder}/${batch}/photo_001.jpg`;
+  for (const row of [null, { status: "claimed", expires_at: f.now + 300 }, { status: "done", expires_at: f.now + 300 },
+                     { status: "waiting", expires_at: f.now - 1 }, { status: "waiting", expires_at: f.now }]) {
+    await assert.rejects(phone(path, async () => row), UploadDenied, JSON.stringify(row));
+  }
+});
+
+test("a missing token is denied without asking the database", async () => {
+  let asked = false;
+  await assert.rejects(phone(`tmp/m/${folder}/${batch}/a.jpg`, async () => { asked = true; return null; }, null), UploadDenied);
+  await assert.rejects(phone(`tmp/m/${folder}/${batch}/a.jpg`, async () => { asked = true; return null; }, ""), UploadDenied);
+  assert.equal(asked, false);
+});
+
+test("a phone can only write inside the folder made from its own token", async () => {
+  for (const p of [`tmp/m/${"0".repeat(16)}/${batch}/a.jpg`, `tmp/u7/${batch}/a.jpg`, `scans/${batch}/a.jpg`,
+                   `tmp/m/${folder}/${batch}/../a.jpg`, `tmp/m/${folder}/a.jpg`, `tmp/m/${folder}/${batch}/sub/a.jpg`]) {
+    await assert.rejects(phone(p), UploadDenied, p);
+  }
+});
+
+test("phones cannot upload PDFs or other types", async () => {
+  for (const name of ["a.pdf", "a.exe", "a.html", "a.svg", "a"]) {
+    await assert.rejects(phone(`tmp/m/${folder}/${batch}/${name}`), UploadDenied, name);
+  }
+});
