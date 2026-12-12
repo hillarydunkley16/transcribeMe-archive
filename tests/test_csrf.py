@@ -45,3 +45,71 @@ def test_post_with_valid_token_is_not_blocked(csrf_client, token):
     # Gets past the CSRF check and reaches the route's own validation
     response = csrf_client.post("/login", data={"csrf_token": token})
     assert b"must-provide-username" in response.data
+
+
+# ---- T2: every HTML form carries the token -------------------------------------------------
+
+import io
+import re
+
+from conftest import pdf_bytes
+
+TOKEN_INPUT = re.compile(r'<input[^>]*name="csrf_token"[^>]*value="([^"]+)"')
+
+
+def page_token(client, url):
+    """The token a real form on this page would send back."""
+    html = client.get(url).get_data(as_text=True)
+    found = TOKEN_INPUT.findall(html)
+    assert found, f"{url} has no csrf_token input"
+    return found[0], len(found)
+
+
+def sign_in(client, username="alice", password="pw"):
+    token, _ = page_token(client, "/register")
+    client.post("/register", data={"username": username, "password": password,
+                                   "confirmation": password, "csrf_token": token})
+    token, _ = page_token(client, "/login")
+    response = client.post("/login", data={"username": username, "password": password, "csrf_token": token})
+    assert response.status_code == 302
+
+
+@pytest.mark.parametrize("path", ["/register", "/login", "/upload", "/submit", "/delete/1"])
+def test_each_form_route_rejects_a_post_without_a_token(csrf_client, path):
+    assert csrf_client.post(path, data={}).status_code == 400
+
+
+def test_register_and_login_forms_have_tokens(csrf_client):
+    assert page_token(csrf_client, "/register")[1] == 1
+    assert page_token(csrf_client, "/login")[1] == 1
+
+
+def test_upload_details_and_delete_work_with_tokens(csrf_client, models):
+    sign_in(csrf_client)
+
+    # Upload page: the upload form has a token, and the upload goes through with it
+    token, _ = page_token(csrf_client, "/upload")
+    response = csrf_client.post("/upload", data={"file": (io.BytesIO(pdf_bytes(1)), "l.pdf"), "csrf_token": token},
+                                content_type="multipart/form-data")
+    assert response.status_code == 200
+    # The page shown after an upload also has the details form, so it has two tokens
+    html = response.get_data(as_text=True)
+    assert len(TOKEN_INPUT.findall(html)) == 2
+
+    with models.app.app_context():
+        letter = models.Letter.query.one()
+        letter_id = letter.id
+
+    # Details page: the form has a token and saving works with it
+    details_token, count = page_token(csrf_client, f"/details?id={letter_id}")
+    assert count == 1
+    response = csrf_client.post("/submit", data={"id": letter_id, "status": "draft", "sender": "Ann",
+                                                 "csrf_token": details_token})
+    assert response.status_code != 400
+
+    # Home page: the delete form has a token and deleting works with it
+    token, count = page_token(csrf_client, "/")
+    assert count == 1
+    csrf_client.post(f"/delete/{letter_id}", data={"csrf_token": token})
+    with models.app.app_context():
+        assert models.Letter.query.count() == 0

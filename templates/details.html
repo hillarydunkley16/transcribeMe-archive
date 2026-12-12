@@ -14,6 +14,7 @@
 {% if pages%}
 <!-- make a page to dynamically view a given letter and update the transcription -->
     <form action = "/submit" method = "post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div id="tags_container" data-tags='{{ letter.tags | map(attribute="name") | list | tojson }}'></div>
     <input name = "id" value = "{{letter.id}}" type = "hidden" />
     <div class="row mb-3">

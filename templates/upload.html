@@ -8,6 +8,7 @@
    <script src="{{ url_for('static', filename='magnify.js') }}" defer></script>   
    <h1>UPLOAD PAGE</h1>
     <form action="/upload" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type = "file" name = "file" accept=".pdf,.png,.jpg,.jpeg" multiple>
         <input type = "text" name = "sender" placeholder="Sender">
         <input type = "text" name = "recipient" placeholder="Recipient">
@@ -30,6 +31,7 @@
    {% endif %}
    {% if pages%}
    <form action = "/submit" method = "post">  
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input name = "id" value = {{id}} type = "hidden" />
     <select name = "status">
         <option value ="draft">

@@ -4,12 +4,12 @@ Precondition: deployment T11 merged into the base branch. See `tasks/plan-csrf-a
 
 ## Phase 1: CSRF
 
-- [ ] T1: Wire in Flask-WTF, error handler and test fixtures
+- [x] T1: Wire in Flask-WTF, error handler and test fixtures
   - Acceptance: `Flask-WTF` pinned in `requirements.txt`; `csrf = CSRFProtect()` in `extensions.py` and `csrf.init_app(app)`; `WTF_CSRF_TIME_LIMIT = None`; a CSRF failure returns 400 with the apology page for HTML and `{"error": ...}` for JSON; default test client has CSRF off; `csrf_client` fixture has it on; the existing suite still passes
   - Verify: `.venv/bin/python -m pytest tests/ -v`; new test that a POST without a token to a protected route returns 400 under `csrf_client` and a test that `WTF_CSRF_TIME_LIMIT is None`
   - Files: `requirements.txt`, `extensions.py`, `app.py`, `tests/conftest.py`, `tests/test_csrf.py`
 
-- [ ] T2: Put the token in every HTML form
+- [x] T2: Put the token in every HTML form
   - Acceptance: hidden `csrf_token` input in the forms for `/submit` (details and upload), `/upload`, `/delete/<id>`, `/login` and `/register`; each route returns 400 without a token and works with one under `csrf_client`
   - Verify: `.venv/bin/python -m pytest tests/test_csrf.py -v`; run the app, log in, register a second user, upload a letter, save details, delete it
   - Files: `templates/details.html`, `templates/index.html`, `templates/login.html`, `templates/register.html`, `templates/upload.html`, `tests/test_csrf.py`
