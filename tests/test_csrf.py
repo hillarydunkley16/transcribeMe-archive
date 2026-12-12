@@ -113,3 +113,45 @@ def test_upload_details_and_delete_work_with_tokens(csrf_client, models):
     csrf_client.post(f"/delete/{letter_id}", data={"csrf_token": token})
     with models.app.app_context():
         assert models.Letter.query.count() == 0
+
+
+# ---- T3: fetch calls send the token, the phone routes are exempt ---------------------------
+
+import pathlib
+
+STATIC = pathlib.Path(__file__).resolve().parent.parent / "static"
+
+
+@pytest.mark.parametrize("path", ["/autosave", "/draft", "/pair"])
+def test_each_fetch_route_rejects_a_post_without_a_token(csrf_client, path):
+    response = csrf_client.post(path, json={}, headers={"Accept": "application/json"})
+    assert response.status_code == 400
+    assert response.get_json()["error"]
+
+
+def test_fetch_routes_accept_the_token_in_the_header(csrf_client, models):
+    sign_in(csrf_client)
+    header_token, _ = page_token(csrf_client, "/upload")
+    response = csrf_client.post("/pair", headers={"Accept": "application/json", "X-CSRFToken": header_token})
+    assert response.status_code == 200
+    assert response.get_json()["url"]
+
+
+def test_layout_carries_the_token_for_scripts(csrf_client):
+    sign_in(csrf_client)
+    html = csrf_client.get("/upload").get_data(as_text=True)
+    assert re.search(r'<meta name="csrf-token" content="[^"]+">', html)
+
+
+@pytest.mark.parametrize("script", ["autosave.js", "draft.js", "pair.js"])
+def test_scripts_send_the_token_header(script):
+    source = (STATIC / script).read_text()
+    assert "X-CSRFToken" in source
+    assert 'meta[name="csrf-token"]' in source
+
+
+def test_phone_upload_needs_no_token(csrf_client):
+    # The one-time URL is the credential; the phone has no session, so it cannot hold a CSRF token.
+    # Reaching the "link expired" answer (404) rather than the CSRF one (400) shows it is exempt.
+    response = csrf_client.post("/m/not-a-real-token", data={})
+    assert response.status_code == 404

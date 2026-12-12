@@ -222,6 +222,7 @@ def pair_status(token):
 
 
 @app.route("/m/<token>", methods=["GET", "POST"])
+@csrf.exempt  # the phone has no session to hold a token; the one-time URL is the credential
 def phone_upload(token):
     """The phone's page. No login: the unguessable one-time token in the URL is the credential."""
     if request.method == "GET":

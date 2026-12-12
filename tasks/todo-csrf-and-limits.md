@@ -14,7 +14,7 @@ Precondition: deployment T11 merged into the base branch. See `tasks/plan-csrf-a
   - Verify: `.venv/bin/python -m pytest tests/test_csrf.py -v`; run the app, log in, register a second user, upload a letter, save details, delete it
   - Files: `templates/details.html`, `templates/index.html`, `templates/login.html`, `templates/register.html`, `templates/upload.html`, `tests/test_csrf.py`
 
-- [ ] T3: Put the token in every fetch call and exempt the phone routes
+- [x] T3: Put the token in every fetch call and exempt the phone routes
   - Acceptance: `layout.html` has `<meta name="csrf-token">`; `autosave.js`, `draft.js`, `pair.js` and the laptop upload JS send `X-CSRFToken`; the phone routes (`/m/<token>` and the upload-token and register-upload routes the deployment plan adds) are `csrf.exempt` with one comment line each saying why; a failing `/autosave` shows JSON `error`; tests confirm 400 without a token on `/autosave`, `/draft`, `/pair` and the laptop upload routes, and success without a token on each phone route
   - Verify: `.venv/bin/python -m pytest tests/ -v`; in the browser, type in a transcription box and see "Saved!", click Draft, click Phone upload and finish a phone upload
   - Files: `templates/layout.html`, `static/autosave.js`, `static/draft.js`, `static/pair.js`, the laptop upload JS, `app.py`, `tests/test_csrf.py`

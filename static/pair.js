@@ -46,7 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
         status.textContent = "Making a code...";
         panel.hidden = false;
         try {
-            const response = await fetch("/pair", { method: "POST", headers: { Accept: "application/json" } });
+            const response = await fetch("/pair", { method: "POST", headers: { Accept: "application/json", "X-CSRFToken": document.querySelector('meta[name="csrf-token"]').content } });
             if (!response.ok || !(response.headers.get("Content-Type") || "").includes("json")) {
                 throw new Error("Could not start phone upload. Reload the page and log in again.");
             }
