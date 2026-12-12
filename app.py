@@ -1,19 +1,21 @@
 import os
 from functools import wraps
-from flask import Flask, flash, redirect, render_template, request, session, make_response, send_from_directory, abort, jsonify, url_for
+from flask import Flask, flash, redirect, render_template, request, session, make_response, Response, abort, jsonify, url_for
 from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime, timedelta
 from sqlalchemy.exc import SQLAlchemyError
 from pypdf import PdfReader, PdfWriter
+import io
+import mimetypes
 import re
 
-import shutil
 
 from werkzeug.utils import secure_filename
 from werkzeug.exceptions import RequestEntityTooLarge
 from dotenv import load_dotenv
 from config import database_uri
+import storage
 from extensions import db
 from sqlalchemy import func, or_, text, update
 from pathlib import Path
@@ -36,7 +38,7 @@ Session(app)
 load_dotenv(os.path.join(basedir, ".env"))
 app.config["SQLALCHEMY_DATABASE_URI"] = database_uri(os.environ.get("DATABASE_URL"))
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['UPLOAD_FOLDER'] = os.path.abspath(os.environ.get("LETTER_ARCHIVE_UPLOADS", os.path.join(basedir, "uploads")))
+app.config['UPLOAD_FOLDER'] = storage.local_root()
 db.init_app(app)
 ALLOWED_EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg"]
 # The first bytes every real file of that type starts with, used to reject renamed files
@@ -233,11 +235,12 @@ def view_file(filename):
         page = db.session.execute(db.select(Page).filter_by(file_path = filename)).scalars().first()
         if page and page.letter.owner_id == session["user_id"]: 
             print("RIGHT OWNER")
-            return send_from_directory(app.config['UPLOAD_FOLDER'], page.file_path)
+            data = storage.read_scan(page.file_path)
+            return Response(data, mimetype=mimetypes.guess_type(page.file_path)[0] or "application/octet-stream")
         else: 
             abort(404)
        
-    except FileNotFoundError:
+    except storage.ScanNotFound:
         abort(404)
 
 class UploadRejected(Exception):
@@ -273,17 +276,15 @@ def create_letter_from_uploads(owner_id, uploads, sender, recipient, date, image
     first_name = files[0][0]
 
     id_string = str(uuid.uuid4())
-    folder = os.path.join(app.config['UPLOAD_FOLDER'], id_string)
-    os.makedirs(folder, exist_ok=True)
+    saved_keys = []  # every scan written so far, so a failed upload can remove them
     try:
         letter_object = Letter(owner_id=owner_id, letter_date=date, sender=sender, recipient=recipient, filename=first_name)
         db.session.add(letter_object)
         db.session.flush()
         if is_pdf:
-            files[0][2].save(f'{folder}/{id_string}')
-            pages = split_pdf_to_individual_files({first_name}, f'{folder}/{id_string}', folder, letter_object.id)
+            pages = split_pdf_to_individual_files(files[0][2].read(), id_string, letter_object.id, saved_keys)
         else:
-            pages = save_images_as_pages(files, folder, letter_object.id)
+            pages = save_images_as_pages(files, id_string, letter_object.id, saved_keys)
         search.reindex_letter(letter_object.id)
         if before_commit:
             before_commit(letter_object)
@@ -291,7 +292,8 @@ def create_letter_from_uploads(owner_id, uploads, sender, recipient, date, image
     except Exception as error:
         # Not a readable file (or something else failed): undo the Letter/Page rows and remove the folder
         db.session.rollback()
-        shutil.rmtree(folder, ignore_errors=True)
+        for key in saved_keys:
+            storage.delete_scan(key)
         failed_name = error.filename if isinstance(error, UnreadableFile) else first_name
         # The user only sees the generic message below, so keep the real reason (never the file's contents) in the log
         app.logger.error("Upload rejected: %s could not be read", failed_name, exc_info=True)
@@ -311,55 +313,39 @@ def natural_sort_key(name):
     return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", name)]
 
 
-def save_images_as_pages(images, output_dir, id):
+def save_images_as_pages(images, folder, id, saved_keys):
     """Save PNG/JPG uploads, already in page order, as page_1, page_2, ... of one letter.
-    images is a list of (sanitized name, extension, file). Raises UnreadableFile for a file that isn't really that type."""
+    images is a list of (sanitized name, extension, file). Raises UnreadableFile for a file that isn't really that type.
+    Every key written is added to saved_keys."""
     page_objects = []
     for number, (name, extension, file) in enumerate(images, start=1):
-        # Keep the extension on disk so send_from_directory serves the right content type
-        page_name = f"page_{number}{extension}"
-        page_path = os.path.join(output_dir, page_name)
-        file.save(page_path)
-        with open(page_path, "rb") as f:
-            start = f.read(8)
-        if not start.startswith(IMAGE_SIGNATURES[extension]):
+        data = file.read()
+        if not data.startswith(IMAGE_SIGNATURES[extension]):
             raise UnreadableFile(name)
-        page_object = Page(letter_id = id, page_number = number, file_path = f'{os.path.basename(output_dir)}/{page_name}', transcription = "")
+        # Keep the extension in the key so the file is served with the right content type
+        key = f"{folder}/page_{number}{extension}"
+        storage.save_scan(key, data)
+        saved_keys.append(key)
+        page_object = Page(letter_id = id, page_number = number, file_path = key, transcription = "")
         db.session.add(page_object)
         page_objects.append(page_object)
     return page_objects
 
-def split_pdf_to_individual_files(filename, input_path, output_dir, id):
- 
-    reader = PdfReader(input_path)
-    print("INPUT PATH: ", input_path)
-    total_pages = len(reader.pages)
-    # print("OUTPUT DIR: ", output_dir)
-    # print("INPUT DIR: ", input_path)
-    print("OS PATH BASENAME : ", os.path.basename(output_dir))
-    pages = []
+def split_pdf_to_individual_files(pdf_bytes, folder, id, saved_keys):
+    """Split a PDF (its bytes) into one single-page PDF per page, saved as page_1.pdf, page_2.pdf, ... Done in memory."""
+    reader = PdfReader(io.BytesIO(pdf_bytes))
     page_objects = []
     for i, page in enumerate(reader.pages):
         writer = PdfWriter()
         writer.add_page(page)
-        pages.append(f'{os.path.basename(output_dir)}/page_{i+1}.pdf')
-        """
-        letter_id = db.Column(db.Integer, db.ForeignKey("letters.id"), nullable=False)
-        page_number = db.Column(db.Integer, nullable=False)
-        file_path = db.Column(db.Text, nullable=False)
-        transcription = db.Column(db.Text)
-        """
-        page_object = Page(letter_id = id, page_number= i+1, file_path = f'{os.path.basename(output_dir)}/page_{i+1}.pdf', transcription = "")
+        out = io.BytesIO()
+        writer.write(out)
+        key = f"{folder}/page_{i + 1}.pdf"
+        storage.save_scan(key, out.getvalue())
+        saved_keys.append(key)
+        page_object = Page(letter_id = id, page_number= i+1, file_path = key, transcription = "")
         db.session.add(page_object)
-        # db.execute("INSERT INTO pages (letter_id, page_number, file_path VALUES (?, ?, ?);", i+1, output_dir)
-        # Create a unique filename for each page
-        output_filename = f"{output_dir}/page_{i + 1}.pdf"
-        # print(output_filename)
-        with open(output_filename, "wb") as out:
-            writer.write(out)
         page_objects.append(page_object)
-    print(pages)
-    print(f"Successfully split {total_pages} pages into individual files in '{output_dir}'.")
     return page_objects
 @app.route("/submit", methods = ["POST"])
 @login_required
@@ -470,8 +456,7 @@ def draft():
         return jsonify(error=drafting.NOT_CONFIGURED_MESSAGE), 503
 
     try:
-        draft_text = drafting.draft_page(os.path.join(app.config["UPLOAD_FOLDER"], page.file_path),
-                                         drafting.model_name())
+        draft_text = drafting.draft_page(page.file_path, drafting.model_name())
     except drafting.DraftError as e:
         return jsonify(error=e.message), e.status
 

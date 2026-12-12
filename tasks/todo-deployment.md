@@ -36,7 +36,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Verify: run the script twice against an empty Neon branch (no error, tables present). Full suite still green.
   - Files: `scripts/init_db.py`, `app.py`, `search.py`, `tests/conftest.py`
 
-- [ ] T6: Move scan handling behind `storage.py` (local-disk backend, no behavior change)
+- [x] T6: Move scan handling behind `storage.py` (local-disk backend, no behavior change)
   - Acceptance: `storage.py` exposes `save_scan`, `read_scan`, `delete_scan` and a local backend chosen by environment. `create_letter_from_uploads`, PDF splitting, `view_file` and `drafting.py` use it. PDF splitting happens in memory. No route calls `os.path`, `open` or `send_from_directory` for scans any more. The failed-upload cleanup still leaves nothing behind.
   - Verify: full suite green with no changes to what existing upload, view and draft tests assert. New `tests/test_storage.py` covers save, read, delete and path-traversal rejection.
   - Files: `storage.py`, `app.py`, `drafting.py`, `tests/test_storage.py`, `tests/conftest.py`

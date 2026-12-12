@@ -12,6 +12,8 @@ from pathlib import Path
 import anthropic
 from dotenv import load_dotenv
 
+import storage
+
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
@@ -59,16 +61,14 @@ def model_name():
     return os.environ.get("CLAUDE_DRAFT_MODEL", "").strip() or DEFAULT_MODEL
 
 
-def build_request(file_path, model):
-    """The keyword arguments for messages.create for one page file."""
+def build_request(scan_key, model):
+    """The keyword arguments for messages.create for one page's scan (a storage key)."""
     try:
-        size = os.path.getsize(file_path)
-    except OSError:
+        data = storage.read_scan(scan_key)
+    except storage.ScanNotFound:
         raise DraftError("The scan for this page could not be found.", 404)
-    if size > MAX_FILE_BYTES:
+    if len(data) > MAX_FILE_BYTES:
         raise DraftError(TOO_LARGE_MESSAGE, 422)
-    with open(file_path, "rb") as f:
-        data = f.read()
 
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         block_type, media_type = "image", "image/png"
@@ -104,11 +104,11 @@ def extract_transcription(reply):
     return (blocks[-1] if blocks else reply).strip()
 
 
-def draft_with_usage(file_path, model):
+def draft_with_usage(scan_key, model):
     """Return (transcription, token usage) for the page file, or raise DraftError."""
     if not is_configured():
         raise DraftError(NOT_CONFIGURED_MESSAGE, 503)
-    request = build_request(file_path, model)
+    request = build_request(scan_key, model)
     try:
         message = call_claude(request)
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
@@ -128,6 +128,6 @@ def draft_with_usage(file_path, model):
                   "output_tokens": getattr(usage, "output_tokens", None)}
 
 
-def draft_page(file_path, model):
-    """Return Claude's transcription of the page file, or raise DraftError."""
-    return draft_with_usage(file_path, model)[0]
+def draft_page(scan_key, model):
+    """Return Claude's transcription of the page's scan, or raise DraftError."""
+    return draft_with_usage(scan_key, model)[0]

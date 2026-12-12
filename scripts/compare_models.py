@@ -158,7 +158,16 @@ def main(argv=None):
     if not drafting.is_configured():
         sys.exit(drafting.NOT_CONFIGURED_MESSAGE + " Set ANTHROPIC_API_KEY in .env first.")
     pairs = find_pages(args.pages, args.truth)
-    rows = run(args.models, pairs, drafting.draft_with_usage)
+    # drafting reads scans through storage, so point the local backend at the sample folder
+    previous = os.environ.get("LETTER_ARCHIVE_UPLOADS")
+    os.environ["LETTER_ARCHIVE_UPLOADS"] = str(Path(args.pages).resolve())
+    try:
+        rows = run(args.models, pairs, lambda path, model: drafting.draft_with_usage(Path(path).name, model))
+    finally:
+        if previous is None:
+            os.environ.pop("LETTER_ARCHIVE_UPLOADS", None)
+        else:
+            os.environ["LETTER_ARCHIVE_UPLOADS"] = previous
     report = render_report(args.models, rows)
     Path(args.out).write_text(report)
     print(report)

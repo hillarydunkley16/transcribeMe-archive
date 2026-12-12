@@ -10,13 +10,15 @@ import httpx2
 import pytest
 
 import drafting
+import storage
 from conftest import JPG_BYTES, PNG_BYTES, pdf_bytes
 
 SECRET = "sk-ant-test-secret-do-not-leak"
 
 
 @pytest.fixture(autouse=True)
-def key_is_set(monkeypatch):
+def key_is_set(monkeypatch, tmp_path):
+    monkeypatch.setenv("LETTER_ARCHIVE_UPLOADS", str(tmp_path))  # scans are read through storage
     monkeypatch.setenv("ANTHROPIC_API_KEY", SECRET)
     monkeypatch.delenv("CLAUDE_DRAFT_MODEL", raising=False)
 
@@ -40,9 +42,10 @@ def fake_claude(monkeypatch, result):
 
 
 def scan(tmp_path, data=PNG_BYTES, name="page_1.png"):
-    path = tmp_path / name
-    path.write_bytes(data)
-    return str(path)
+    """Save a scan and return its storage key."""
+    key = f"letter/{name}"
+    storage.save_scan(key, data)
+    return key
 
 
 def status_error(cls, status):
@@ -106,7 +109,7 @@ def test_an_unrecognised_file_is_refused(tmp_path, monkeypatch):
 def test_a_missing_scan_file_is_a_404(tmp_path, monkeypatch):
     fake_claude(monkeypatch, reply())
     with pytest.raises(drafting.DraftError) as error:
-        drafting.draft_page(str(tmp_path / "gone.png"), "m")
+        drafting.draft_page("letter/gone.png", "m")
     assert error.value.status == 404
 
 
