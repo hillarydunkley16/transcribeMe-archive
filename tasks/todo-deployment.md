@@ -46,7 +46,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Verify: new `tests/test_config.py` covers missing secret, cookie flags, `X-Forwarded-Proto: https` giving an https pairing URL, and `/healthz`. Login and logout tests still pass.
   - Files: `app.py`, `requirements.txt`, `tests/test_config.py`, `tests/conftest.py`, `.env.example`
 
-- [ ] T8: First preview deploy (**ASK FIRST**: creating and linking the Vercel project, setting env vars)
+- [x] T8: First preview deploy (**ASK FIRST**: creating and linking the Vercel project, setting env vars)
   - Acceptance: `vercel.json` routes all paths to `app.py`. Env vars (`DATABASE_URL`, `SECRET_KEY`, `ANTHROPIC_API_KEY`) are set in Vercel and `.vercel/` is gitignored. `init_db.py` has been run against the preview database.
   - Verify: on the preview URL, `/healthz` returns 200, register and login work, the session survives a second request, and a log-out/log-in works. Note the first-request time.
   - Files: `vercel.json`, `.gitignore`, `README.md`

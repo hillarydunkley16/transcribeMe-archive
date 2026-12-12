@@ -175,3 +175,12 @@ Tags use one table with a one-to-many link: each row belongs to a single letter,
 - Passwords are stored only as hashes.
 - The API key stays in a server environment variable, never in JavaScript or GitHub.
 
+
+## Deploying to Vercel
+
+The app runs on Vercel as one Python function (`vercel.json` sets a 120 s limit for slow drafts). Sessions are signed cookies, so no server keeps state.
+
+1. `npx vercel@latest login`, then `npx vercel@latest link` once.
+2. Set `DATABASE_URL`, `SECRET_KEY` and `ANTHROPIC_API_KEY` for each environment (`npx vercel@latest env add NAME preview`). Use a different `SECRET_KEY` for each environment.
+3. Create or update the tables: `DATABASE_URL=<that environment's database> python scripts/init_db.py`.
+4. `npx vercel@latest deploy` makes a preview (the project's very first deploy goes to production). Check `/healthz`.
