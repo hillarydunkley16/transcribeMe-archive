@@ -39,7 +39,7 @@ def _test_database_url():
 
 def _empty_the_test_database(url):
     """Start every test session from nothing, so tables left by an older version of the schema can't linger.
-    (create_all never changes a table that already exists, and there are no migrations.)
+    (schema.init_db never rewrites a table that already exists, and there are no migrations.)
     Only ever called with the URL that _test_database_url has checked."""
     from sqlalchemy import create_engine, text
     from config import database_uri
@@ -78,12 +78,12 @@ def app_module(tmp_path_factory):
 @pytest.fixture
 def app(app_module):
     """A fresh, empty database and upload folder for every test."""
+    import schema
     flask_app = app_module.app
     flask_app.config["TESTING"] = True
     with flask_app.app_context():
         app_module.db.drop_all()
-        app_module.db.create_all()
-        app_module.search.init_search_index()
+        schema.init_db()
     upload_folder = flask_app.config["UPLOAD_FOLDER"]
     shutil.rmtree(upload_folder, ignore_errors=True)
     os.makedirs(upload_folder)

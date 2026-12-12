@@ -73,10 +73,6 @@ def file_too_large(error):
                               error_message="Those photos are too large. The limit is 25 MB in total, so send fewer photos at a time.")
     return render_template("upload.html", error_message="That file is too large. The limit is 25 MB."), 413
 
-with app.app_context():
-    db.create_all()
-    search.init_search_index()
-
 app.add_template_filter(search.highlight_markup, "highlight")
 
 def login_required(f):

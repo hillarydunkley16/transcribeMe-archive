@@ -31,7 +31,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
 
 ## Phase 2: Serverless-ready app
 
-- [ ] T5: Create the schema with a script, not at import
+- [x] T5: Create the schema with a script, not at import
   - Acceptance: `scripts/init_db.py` creates tables and the GIN index on an empty database and is safe to run twice. It also brings an existing database up to date: if `letters` exists without `search_text` / `search_vector` / the GIN index (as the Neon `production` branch does, see the T3 notes), it adds them. `create_all` never alters existing tables. `app.py` no longer calls `create_all()` or index setup at import. Tests build the schema through the same function.
   - Verify: run the script twice against an empty Neon branch (no error, tables present). Full suite still green.
   - Files: `scripts/init_db.py`, `app.py`, `search.py`, `tests/conftest.py`
