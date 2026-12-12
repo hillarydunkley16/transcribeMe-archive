@@ -48,3 +48,13 @@ class Pairing(db.Model):
     expires_at = db.Column(db.Integer, nullable=False)  # seconds since the epoch
     status = db.Column(db.Text, nullable=False, default="waiting")  # waiting, claimed or done
     letter_id = db.Column(db.Integer)  # set when done; no foreign key so deleting the letter is unaffected
+
+
+class RateHit(db.Model):
+    """One counted request, for ratelimit.allow. Rows older than a limiter's window are pruned as it runs."""
+    __tablename__ = "rate_hits"
+    id = db.Column(db.Integer, primary_key=True)
+    bucket = db.Column(db.Text, nullable=False)
+    key = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.Integer, nullable=False)  # seconds since 1970, as in pairings
+    __table_args__ = (db.Index("ix_rate_hits_lookup", "bucket", "key", "created_at"),)

@@ -26,7 +26,7 @@ Precondition: deployment T11 merged into the base branch. See `tasks/plan-csrf-a
 
 ## Phase 2: Limiter
 
-- [ ] T4: Add the `rate_hits` table and `ratelimit.allow`
+- [x] T4: Add the `rate_hits` table and `ratelimit.allow`
   - Acceptance: `RateHit` model (`bucket`, `key`, `created_at`); `scripts/init_db.py` creates it; `allow` allows up to `limit`, refuses the next, allows again after the window, keeps buckets and keys separate, does not record refused hits, and prunes old rows for its own bucket and key
   - Verify: `.venv/bin/python -m pytest tests/test_ratelimit.py -v` (tests pass `now` explicitly); `.venv/bin/python scripts/init_db.py` against the **test** database only
   - Files: `models.py`, `ratelimit.py`, `scripts/init_db.py`, `tests/test_ratelimit.py`
