@@ -248,3 +248,20 @@ def test_a_rejected_upload_stays_on_the_upload_page_without_the_old_form(client,
     assert "fake.png could not be read" in body
     assert "<select" not in body                  # no leftover status or Apple/Banana dropdowns
     assert "Submit transcriptions" not in body
+
+
+def test_a_storage_failure_says_it_could_not_be_saved_and_leaves_nothing(client, app, models, monkeypatch, caplog):
+    import storage
+
+    def broken(key, data):
+        raise storage.StorageError("disk is read-only")
+
+    monkeypatch.setattr(storage, "save_scan", broken)
+    login(client)
+    response = upload(client, [(PNG_BYTES, "scan.png")])
+    body = response.get_data(as_text=True)
+    assert response.status_code == 503
+    assert "could not be saved" in body and "could not be read" not in body
+    letters, pages = letters_and_pages(app, models)
+    assert letters == [] and pages == []
+    assert "disk is read-only" in caplog.text

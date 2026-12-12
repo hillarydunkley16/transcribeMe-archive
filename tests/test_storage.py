@@ -57,3 +57,63 @@ def test_an_unknown_backend_is_refused(root, monkeypatch):
     monkeypatch.setenv("STORAGE_BACKEND", "carrier-pigeon")
     with pytest.raises(RuntimeError):
         storage.read_scan("abc/page_1.png")
+
+
+# ---- Vercel Blob backend (the SDK is replaced by an in-memory fake, so nothing touches the network) ----
+
+class FakeBlobSdk:
+    def __init__(self):
+        self.objects = {}
+        self.calls = []
+
+    def put_blob(self, pathname, body, *, access, content_type=None, allow_overwrite=False, **kwargs):
+        self.calls.append(("put", pathname, access, content_type))
+        self.objects[pathname] = bytes(body)
+
+    def get_blob(self, pathname, *, access):
+        from types import SimpleNamespace
+        self.calls.append(("get", pathname, access))
+        if pathname not in self.objects:
+            from vercel.blob.errors import BlobNotFoundError
+            raise BlobNotFoundError("missing")
+        return SimpleNamespace(body=self.objects[pathname])
+
+    def delete_blob(self, pathname, **kwargs):
+        self.calls.append(("delete", pathname))
+        self.objects.pop(pathname, None)
+
+
+@pytest.fixture
+def blob(monkeypatch):
+    fake = FakeBlobSdk()
+    monkeypatch.setenv("STORAGE_BACKEND", "blob")
+    monkeypatch.setattr(storage, "_blob_sdk", lambda: fake)
+    return fake
+
+
+def test_blob_scan_round_trips_and_is_stored_privately_under_scans(blob):
+    storage.save_scan("abc/page_1.png", b"png bytes")
+    assert storage.read_scan("abc/page_1.png") == b"png bytes"
+    assert ("put", "scans/abc/page_1.png", "private", "image/png") in blob.calls
+    assert ("get", "scans/abc/page_1.png", "private") in blob.calls
+
+
+def test_blob_missing_scan_raises_scan_not_found(blob):
+    with pytest.raises(storage.ScanNotFound):
+        storage.read_scan("abc/nothing.png")
+
+
+def test_blob_delete_removes_the_scan_and_a_missing_one_is_fine(blob):
+    storage.save_scan("abc/page_1.pdf", b"x")
+    storage.delete_scan("abc/page_1.pdf")
+    storage.delete_scan("abc/page_1.pdf")
+    with pytest.raises(storage.ScanNotFound):
+        storage.read_scan("abc/page_1.pdf")
+
+
+@pytest.mark.parametrize("key", ["../outside.png", "/etc/passwd", "", "a//b.png", "a\\b.png"])
+def test_blob_rejects_unsafe_keys_before_calling_the_sdk(blob, key):
+    for call in (lambda: storage.read_scan(key), lambda: storage.save_scan(key, b"x"), lambda: storage.delete_scan(key)):
+        with pytest.raises(storage.ScanNotFound):
+            call()
+    assert blob.calls == []

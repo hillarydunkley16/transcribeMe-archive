@@ -58,7 +58,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
 
 ## Phase 3: Scans on Blob
 
-- [ ] T9: Blob backend for `storage.py` and private serving (**ASK FIRST**: creating the Blob store)
+- [x] T9: Blob backend for `storage.py` and private serving (**ASK FIRST**: creating the Blob store)
   - Acceptance: the Blob backend implements `save_scan`, `read_scan`, `delete_scan` with the SDK calls confirmed in T1, chosen when `BLOB_READ_WRITE_TOKEN` is set. `/upload/<path>` still checks ownership, then streams the bytes. Unit tests use a fake Blob client, never a real token.
   - Verify: tests green. On the preview, upload a small image through the existing form and view it as its owner. Another user gets 404.
   - Files: `storage.py`, `app.py`, `requirements.txt`, `tests/test_storage.py`

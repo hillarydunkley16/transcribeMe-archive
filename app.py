@@ -303,6 +303,9 @@ def create_letter_from_uploads(owner_id, uploads, sender, recipient, date, image
         db.session.rollback()
         for key in saved_keys:
             storage.delete_scan(key)
+        if isinstance(error, storage.StorageError):
+            app.logger.error("Upload failed: the scans could not be saved", exc_info=True)
+            raise UploadRejected("Your file could not be saved right now. Please try again in a moment.", 503) from error
         failed_name = error.filename if isinstance(error, UnreadableFile) else first_name
         # The user only sees the generic message below, so keep the real reason (never the file's contents) in the log
         app.logger.error("Upload rejected: %s could not be read", failed_name, exc_info=True)
