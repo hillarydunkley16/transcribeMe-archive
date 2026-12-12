@@ -41,7 +41,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Verify: full suite green with no changes to what existing upload, view and draft tests assert. New `tests/test_storage.py` covers save, read, delete and path-traversal rejection.
   - Files: `storage.py`, `app.py`, `drafting.py`, `tests/test_storage.py`, `tests/conftest.py`
 
-- [ ] T7: Production config: signed sessions, SECRET_KEY, ProxyFix, cookie flags, health check
+- [x] T7: Production config: signed sessions, SECRET_KEY, ProxyFix, cookie flags, health check
   - Acceptance: Flask-Session removed. `SECRET_KEY` read from the environment, with startup failing outside testing if it is missing. Cookies are `Secure`, `HttpOnly` and `SameSite=Lax` in production. `ProxyFix` trusts one proxy and `/pair` returns an `https://` URL when the proxy says https. `/healthz` returns 200 and touches the database.
   - Verify: new `tests/test_config.py` covers missing secret, cookie flags, `X-Forwarded-Proto: https` giving an https pairing URL, and `/healthz`. Login and logout tests still pass.
   - Files: `app.py`, `requirements.txt`, `tests/test_config.py`, `tests/conftest.py`, `.env.example`

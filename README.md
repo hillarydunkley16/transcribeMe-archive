@@ -25,6 +25,8 @@ A private web app for uploading scanned letters, transcribing them and searching
 
 The app reads `DATABASE_URL` from the environment or from `.env` (the real environment wins), for example `postgresql://user@localhost:5432/letter_archive`. It will not start without it.
 
+Set `SECRET_KEY` the same way. It signs the login cookie, and the app will not start without it. Make one with `python -c "import secrets; print(secrets.token_hex(32))"`. Create the tables (and upgrade an older database) with `python scripts/init_db.py`; it is safe to run again.
+
 The tests wipe and recreate every table, so they use a separate database set in `TEST_DATABASE_URL`, for example `postgresql://user@localhost:5432/letter_archive_test`. pytest refuses to run if that variable is unset, is the same as `DATABASE_URL`, or names a database without `test` in its name.
 
 ```

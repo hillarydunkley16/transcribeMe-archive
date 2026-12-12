@@ -61,7 +61,7 @@ def app_module(tmp_path_factory):
     os.environ["DATABASE_URL"] = _test_database_url()
     _empty_the_test_database(os.environ["DATABASE_URL"])
     os.environ["LETTER_ARCHIVE_UPLOADS"] = str(base / "uploads")
-    os.environ["LETTER_ARCHIVE_SESSION_DIR"] = str(base / "sessions")
+    os.environ["SECRET_KEY"] = "test-secret-key-not-for-real-use"
     os.makedirs(base / "uploads")
     sys.path.insert(0, PROJECT_ROOT)
     import app as module

@@ -1,7 +1,7 @@
 import os
 from functools import wraps
 from flask import Flask, flash, redirect, render_template, request, session, make_response, Response, abort, jsonify, url_for
-from flask_session import Session
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime, timedelta
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,7 +14,7 @@ import re
 from werkzeug.utils import secure_filename
 from werkzeug.exceptions import RequestEntityTooLarge
 from dotenv import load_dotenv
-from config import database_uri
+from config import cookie_settings, database_uri, is_production, secret_key
 import storage
 from extensions import db
 from sqlalchemy import func, or_, text, update
@@ -24,18 +24,16 @@ import uuid
 # Configure application
 app = Flask(__name__)
 
-# Configure session to use filesystem (instead of signed cookies)
-app.config["SESSION_PERMANENT"] = False
-app.config["SESSION_TYPE"] = "filesystem"
-app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=1)
 basedir = os.path.abspath(os.path.dirname(__file__))
-# Paths can be overridden with environment variables (the tests use this to stay off real data).
-# Defaults are the same files and folders the app has always used.
-if os.environ.get("LETTER_ARCHIVE_SESSION_DIR"):
-    app.config["SESSION_FILE_DIR"] = os.environ["LETTER_ARCHIVE_SESSION_DIR"]
-Session(app)
-# The database is Postgres. DATABASE_URL comes from the environment or .env (real environment wins).
 load_dotenv(os.path.join(basedir, ".env"))
+# Sessions live in a signed cookie, so no server holds any state (needed on Vercel). SECRET_KEY signs it.
+app.config["SECRET_KEY"] = secret_key(os.environ.get("SECRET_KEY"))
+app.config["SESSION_PERMANENT"] = False
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=1)
+app.config.update(cookie_settings(is_production(os.environ)))
+# Behind Vercel's proxy: trust one hop for the scheme and host, so pairing links are https://
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+# The database is Postgres. DATABASE_URL comes from the environment or .env (real environment wins).
 app.config["SQLALCHEMY_DATABASE_URI"] = database_uri(os.environ.get("DATABASE_URL"))
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = storage.local_root()
@@ -91,6 +89,17 @@ def login_required(f):
         return f(*args, **kwargs)
 
     return decorated_function
+
+@app.route("/healthz")
+def healthz():
+    """Is the app up and the database reachable? Public, and shows nothing but the answer."""
+    try:
+        db.session.execute(text("SELECT 1"))
+    except Exception:
+        app.logger.error("Health check failed", exc_info=True)
+        return jsonify(status="unavailable"), 503
+    return jsonify(status="ok")
+
 
 @app.route("/logout")
 def logout():
@@ -501,7 +510,6 @@ def login():
 
         # Remember which user has logged in
         session["user_id"] = user.id
-        session['current_date'] = datetime.now()
         # Redirect user to home pages
         return redirect("/")
 
