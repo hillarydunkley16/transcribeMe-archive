@@ -12,7 +12,8 @@ import shutil
 
 from werkzeug.utils import secure_filename
 from werkzeug.exceptions import RequestEntityTooLarge
-from extensions import db
+from extensions import csrf, db
+from flask_wtf.csrf import CSRFError
 from sqlalchemy import func, or_, text, update
 from pathlib import Path
 import uuid
@@ -34,7 +35,13 @@ DATABASE_PATH = os.environ.get("LETTER_ARCHIVE_DB", os.path.join(basedir, "trans
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + DATABASE_PATH
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = os.path.abspath(os.environ.get("LETTER_ARCHIVE_UPLOADS", os.path.join(basedir, "uploads")))
+# Signs the CSRF tokens. Set SECRET_KEY in the environment for any deployed copy; without it each
+# process makes its own random key, so tokens only survive until the app restarts (and break across workers).
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
+# A letter page can stay open for hours while someone types, so a token must not time out mid-session
+app.config["WTF_CSRF_TIME_LIMIT"] = None
 db.init_app(app)
+csrf.init_app(app)
 ALLOWED_EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg"]
 # The first bytes every real file of that type starts with, used to reject renamed files
 IMAGE_SIGNATURES = {
@@ -69,6 +76,17 @@ def file_too_large(error):
         return phone_response("phone_upload.html", 413, token=token,
                               error_message="Those photos are too large. The limit is 25 MB in total, so send fewer photos at a time.")
     return render_template("upload.html", error_message="That file is too large. The limit is 25 MB."), 413
+
+CSRF_MESSAGE = "Your session expired. Reload the page and try again."
+
+
+@app.errorhandler(CSRFError)
+def csrf_failed(error):
+    """A form or fetch arrived without a valid token: JSON for fetch calls, the apology page for forms."""
+    if request.accept_mimetypes.best == "application/json" or request.is_json:
+        return jsonify(error=CSRF_MESSAGE), 400
+    return apology(CSRF_MESSAGE)
+
 
 with app.app_context():
     db.create_all()
