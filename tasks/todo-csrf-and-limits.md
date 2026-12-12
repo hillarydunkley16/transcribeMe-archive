@@ -31,7 +31,7 @@ Precondition: deployment T11 merged into the base branch. See `tasks/plan-csrf-a
   - Verify: `.venv/bin/python -m pytest tests/test_ratelimit.py -v` (tests pass `now` explicitly); `.venv/bin/python scripts/init_db.py` against the **test** database only
   - Files: `models.py`, `ratelimit.py`, `scripts/init_db.py`, `tests/test_ratelimit.py`
 
-- [ ] T5: Add the 429 response
+- [x] T5: Add the 429 response
   - Acceptance: `too_many_requests()` in `app.py` returns 429 with a `Retry-After` header and the plain-message apology page, or JSON `{"error": ...}` when the request wants JSON; a throwaway test route uses it with `ratelimit.allow`
   - Verify: `.venv/bin/python -m pytest tests/ -v`; tests cover HTML and JSON forms and the header
   - Files: `app.py`, `tests/test_ratelimit.py`

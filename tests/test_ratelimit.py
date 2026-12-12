@@ -65,3 +65,33 @@ def test_old_rows_for_its_own_bucket_and_key_are_pruned(allow, app, models):
 def test_uses_the_clock_when_now_is_not_given(allow):
     assert allow("b", "k", 1, 60) is True
     assert allow("b", "k", 1, 60) is False
+
+
+# ---- too_many_requests: the 429 answer ------------------------------------------------------
+
+def test_429_for_a_form_is_the_apology_page_with_retry_after(app, app_module):
+    with app.test_request_context("/somewhere", method="POST"):
+        body, status, headers = _unpack(app_module.too_many_requests(retry_after=30))
+    assert status == 429
+    assert headers["Retry-After"] == "30"
+    assert headers["Content-Type"].startswith("text/html")
+    assert "Too-many-requests" in body  # the apology page puts the message in its image address
+
+
+def test_429_for_a_fetch_is_json_with_retry_after(app, app_module):
+    with app.test_request_context("/somewhere", method="POST", headers={"Accept": "application/json"}):
+        response = app_module.too_many_requests(retry_after=30)
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "30"
+    assert response.get_json()["error"]
+
+
+def test_429_default_wait_is_a_minute(app, app_module):
+    with app.test_request_context("/somewhere", method="POST", headers={"Accept": "application/json"}):
+        response = app_module.too_many_requests()
+    assert response.headers["Retry-After"] == "60"
+
+
+def _unpack(response):
+    """Normalise the HTML answer (a response object) to (body, status, headers)."""
+    return response.get_data(as_text=True), response.status_code, dict(response.headers)

@@ -88,6 +88,20 @@ def csrf_failed(error):
     return apology(CSRF_MESSAGE)
 
 
+TOO_MANY_MESSAGE = "Too many requests. Wait a minute and try again."
+
+
+def too_many_requests(retry_after=60):
+    """A limited request: 429 with Retry-After. JSON for fetch calls, the apology page for forms."""
+    if request.accept_mimetypes.best == "application/json" or request.is_json:
+        response = jsonify(error=TOO_MANY_MESSAGE)
+        response.status_code = 429
+    else:
+        response = make_response(*apology(TOO_MANY_MESSAGE, 429))
+    response.headers["Retry-After"] = str(retry_after)
+    return response
+
+
 with app.app_context():
     db.create_all()
     search.init_search_index()
