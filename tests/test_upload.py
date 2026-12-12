@@ -171,3 +171,20 @@ def test_upload_form_allows_multiple_files(client):
 def test_natural_sort_key(models):
     names = ["scan_10.jpg", "Scan_2.jpg", "scan_1.jpg", "notes.png", "a.png"]
     assert sorted(names, key=models.natural_sort_key) == ["a.png", "notes.png", "scan_1.jpg", "Scan_2.jpg", "scan_10.jpg"]
+
+
+# ---- the real reason is logged, not only the generic message ----
+
+def test_a_file_that_cannot_be_read_is_logged_with_its_real_error(client, app, models, caplog):
+    login(client)
+
+    with caplog.at_level("ERROR"):
+        response = upload(client, [(b"%PDF-1.4 this is not a real pdf", "broken.pdf")])
+
+    assert response.status_code == 400
+    assert "broken.pdf could not be read" in response.get_data(as_text=True)
+    errors = [record for record in caplog.records if record.levelname == "ERROR"]
+    assert errors, "the underlying error was swallowed"
+    assert errors[0].exc_info is not None          # the traceback is there for whoever debugs it
+    assert "broken.pdf" in errors[0].getMessage()
+    assert "this is not a real pdf" not in errors[0].getMessage()   # never the file's contents

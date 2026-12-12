@@ -295,6 +295,8 @@ def create_letter_from_uploads(owner_id, uploads, sender, recipient, date, image
         db.session.rollback()
         shutil.rmtree(folder, ignore_errors=True)
         failed_name = error.filename if isinstance(error, UnreadableFile) else first_name
+        # The user only sees the generic message below, so keep the real reason (never the file's contents) in the log
+        app.logger.error("Upload rejected: %s could not be read", failed_name, exc_info=True)
         raise UploadRejected(f"{failed_name} could not be read. Check that it is a valid PDF, PNG or JPG.") from error
     return letter_object, pages
 
