@@ -225,7 +225,7 @@ def test_submit_reindexes_text_and_tags(alice, models):
 def test_upload_makes_letter_searchable_by_sender_and_filename(alice):
     data = {"file": [(io.BytesIO(PNG_BYTES), "postcard.png")], "sender": "Winifred", "recipient": "Sam",
             "date": "1900-01-01"}
-    assert alice.post("/upload", data=data, content_type="multipart/form-data").status_code == 200
+    assert alice.post("/upload", data=data, content_type="multipart/form-data").status_code == 302
     assert "postcard.png" in found(alice, "winifred")
     assert "postcard.png" in found(alice, "postcard")
 

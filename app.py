@@ -161,7 +161,8 @@ def details():
     # With a search, each page gets a read-only preview of its transcription with the matches highlighted
     previews = {page.id: search.highlight_terms(page.transcription, query) for page in letter.pages} if query else {}
     return render_template("details.html", letter = letter, pages = letter.pages, query = query, previews = previews,
-                           drafting_enabled = drafting.is_configured(), reviewed_message = drafting.REVIEWED_MESSAGE)
+                           drafting_enabled = drafting.is_configured(), reviewed_message = drafting.REVIEWED_MESSAGE,
+                           just_uploaded = request.args.get("uploaded") == "1")
     
     
 @app.route("/upload", methods=["GET", "POST"])
@@ -171,12 +172,13 @@ def upload():
         return render_template("upload.html")
     if request.method == "POST":
         try:
-            letter_object, pages = create_letter_from_uploads(
+            letter_object, _ = create_letter_from_uploads(
                 session["user_id"], request.files.getlist("file"),
                 request.form.get("sender"), request.form.get("recipient"), request.form.get("date"))
         except UploadRejected as rejected:
             return render_template("upload.html", error_message=rejected.message), rejected.status
-        return render_template("upload.html", success_message = "File uploaded successfully", pages = pages, id = letter_object.id )
+        # Redirect so a refresh can't upload the letter again, and so the letter opens in the real editor
+        return redirect(url_for("details", id=letter_object.id, uploaded=1))
 
 @app.route("/pair", methods=["POST"])
 @login_required
