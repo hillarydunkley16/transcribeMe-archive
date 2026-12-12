@@ -85,7 +85,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Verify: `tests/test_draft.py` and `tests/test_drafting.py` green (no real Claude calls). On the preview, Generate draft on a seeded page returns text and saves it.
   - Files: `drafting.py`, `vercel.json`, `tests/test_drafting.py`
 
-- [ ] T13: One-time seed import of `eval/pages` (**ASK FIRST** before running against production)
+- [x] T13: One-time seed import of `eval/pages` (**ASK FIRST** before running against production)
   - Acceptance: `scripts/import_eval_pages.py` takes an email-or-username and password at run time (argument or prompt, never stored), creates the demo user if missing, and creates one letter from the five page images with empty transcriptions through the same upload code path. It is safe to run twice (no duplicate letter). It never reads `eval/truth`.
   - Verify: run against a test database, then confirm 5 pages, empty transcriptions, and a search for a word that only appears in transcriptions finds nothing. Script has a test using generated images, not your real files.
   - Files: `scripts/import_eval_pages.py`, `tests/test_import.py`
