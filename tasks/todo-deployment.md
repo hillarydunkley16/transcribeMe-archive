@@ -80,7 +80,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
 
 ## Phase 4: Finish
 
-- [ ] T12: Drafting works on Vercel
+- [x] T12: Drafting works on Vercel
   - Acceptance: `drafting.draft_page` gets image bytes through `storage.py`. `vercel.json` sets `maxDuration` to 120 for the app. The existing 60 s timeout and error messages are unchanged.
   - Verify: `tests/test_draft.py` and `tests/test_drafting.py` green (no real Claude calls). On the preview, Generate draft on a seeded page returns text and saves it.
   - Files: `drafting.py`, `vercel.json`, `tests/test_drafting.py`

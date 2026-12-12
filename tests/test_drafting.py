@@ -223,3 +223,27 @@ def test_the_prompt_demands_the_tags_and_no_commentary():
 def test_the_prompt_asks_for_crossed_out_text_to_be_kept_in_tildes():
     assert "~~text~~" in drafting.SYSTEM_PROMPT
     assert "crossed out" in drafting.SYSTEM_PROMPT
+
+
+def test_the_slowest_possible_draft_ends_before_vercel_stops_the_function():
+    """A call that times out and is retried must give up, and show our own message, before maxDuration."""
+    import json
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "vercel.json")) as f:
+        max_duration = json.load(f)["functions"]["app.py"]["maxDuration"]
+    worst_case = drafting.TIMEOUT_SECONDS * (drafting.MAX_RETRIES + 1)
+    assert worst_case + 10 <= max_duration, f"{worst_case}s of Claude calls does not fit in {max_duration}s"
+
+
+def test_the_client_is_built_with_the_declared_timeout_and_retries(monkeypatch):
+    seen = {}
+
+    class Client:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+            self.messages = SimpleNamespace(create=lambda **request: "reply")
+
+    monkeypatch.setattr(drafting.anthropic, "Anthropic", Client)
+    assert drafting.call_claude({"model": "m"}) == "reply"
+    assert seen["timeout"] == drafting.TIMEOUT_SECONDS and seen["max_retries"] == drafting.MAX_RETRIES

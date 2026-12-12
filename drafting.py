@@ -19,7 +19,10 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 DEFAULT_MODEL = "claude-sonnet-5-5"
 MAX_FILE_BYTES = 5 * 1024 * 1024  # the API's limit for one image
 MAX_OUTPUT_TOKENS = 4096
-TIMEOUT_SECONDS = 60
+# One try plus one retry must finish inside the 120 s Vercel allows (vercel.json), so a slow Claude call
+# ends with our own message instead of a Vercel timeout page. tests/test_drafting.py checks the sum.
+TIMEOUT_SECONDS = 50
+MAX_RETRIES = 1
 
 REVIEWED_MESSAGE = "This letter is marked reviewed. Change it back to draft to generate a draft."
 NOT_EMPTY_MESSAGE = "This page already has text. Clear the box first if you want a new draft."
@@ -93,7 +96,7 @@ def build_request(scan_key, model):
 def call_claude(request):
     """Send one request and return the API's message. The only place that touches the network."""
     client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"),
-                                 timeout=TIMEOUT_SECONDS, max_retries=2)
+                                 timeout=TIMEOUT_SECONDS, max_retries=MAX_RETRIES)
     return client.messages.create(**request)
 
 
