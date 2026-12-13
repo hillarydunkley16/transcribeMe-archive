@@ -281,5 +281,5 @@ def test_the_phone_cannot_read_letters_or_files(client, phone, models):
 def test_desktop_upload_still_works_and_is_unaffected(client, models):
     login(client, "alice")
     data = {"file": [(io.BytesIO(pdf_bytes(2)), "scan.pdf")], "sender": "Ada", "recipient": "C", "date": "1843-01-01"}
-    assert client.post("/upload", data=data, content_type="multipart/form-data").status_code == 200
+    assert client.post("/upload", data=data, content_type="multipart/form-data").status_code == 302
     assert len(letters(models)) == 1

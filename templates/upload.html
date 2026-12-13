@@ -5,9 +5,8 @@
    {% endblock %}
    
    {% block main %}
-   <script src="{{ url_for('static', filename='magnify.js') }}" defer></script>   
    <h1>UPLOAD PAGE</h1>
-    <form action="/upload" method="post" enctype="multipart/form-data">
+    <form id="uploadForm" action="/upload" method="post" enctype="multipart/form-data"{% if direct_upload %} data-direct-upload="1" data-user-id="{{ session['user_id'] }}"{% endif %}>
         <input type = "file" name = "file" accept=".pdf,.png,.jpg,.jpeg" multiple>
         <input type = "text" name = "sender" placeholder="Sender">
         <input type = "text" name = "recipient" placeholder="Recipient">
@@ -24,53 +23,12 @@
        </div>
    </div>
    <script src="{{ url_for('static', filename='pair.js') }}" defer></script>
-   {% if success_message %}
-    <p>{{ success_message }}</p>
-    
+   {% if direct_upload %}
+   <script src="{{ url_for('static', filename='vendor/blob-client.js') }}"></script>
+   <script src="{{ url_for('static', filename='upload.js') }}" defer></script>
    {% endif %}
-   {% if pages%}
-   <form action = "/submit" method = "post">  
-    <input name = "id" value = {{id}} type = "hidden" />
-    <select name = "status">
-        <option value ="draft">
-            Draft
-        </option>
-        <option value ="reviewed">
-            Reviewed
-        </option>
-    </select>
-    <select class="ui search dropdown" multiple>
-        <option value="apple">Apple</option>
-        <option value="banana">Banana</option>
-      </select>
-    {% for page in pages%}
-    <div class="container">
-        <div class="row ">
-          <div class="col-md-6">
-            {% if page.file_path.lower().endswith('.pdf') %}
-            <iframe class="float-right" src="{{ url_for('view_file', filename=page.file_path) }}" width="100%" height="500px"></iframe>
-            {% else %}
-            <!-- Images have no built-in zoom, so clicking opens the full-size image in a new tab -->
-            <a href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank">
-                <img class="img-fluid" src="{{ url_for('view_file', filename=page.file_path) }}" id = {{page.id}} alt="Page {{ page.page_number }}">
-            </a>
-            {% endif %}
-          </div>
-          <div class="col-md-6">
-            <textarea class="float-right form-control form-control-lg" type = "text" placeholder = "Transcription text here..." name = "{{page.id}}">{{transcription_text}}</textarea>
-          </div>
-        </div>
-    </div>
-    {% endfor %}    
-    <button type = "submit">Submit transcriptions</button>
-    </form>
-   {% endif %}
+   <p id="uploadStatus" role="status"></p>
    {% if error_message %}
     <p>{{ error_message }}</p>
    {% endif %}
-   <script>
-    // allowAdditions lets users type and submit new choices
-    $('.ui.dropdown').dropdown({ allowAdditions: true });
-    </script>
    {% endblock %}
-   
