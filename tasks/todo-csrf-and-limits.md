@@ -20,9 +20,9 @@ Precondition: deployment T11 merged into the base branch. See `tasks/plan-csrf-a
   - Files: `templates/layout.html`, `static/autosave.js`, `static/draft.js`, `static/pair.js`, the laptop upload JS, `app.py`, `tests/test_csrf.py`
 
 ### Checkpoint A: CSRF done
-- [ ] Full suite passes
-- [ ] **ASK FIRST:** deploy a preview (`vercel deploy`) and click through autosave, draft, delete, laptop upload and the phone QR flow with CSRF on
-- [ ] Review with the owner before Phase 2
+- [x] Full suite passes
+- [x] **ASK FIRST:** deploy a preview (`vercel deploy`) and click through autosave, draft, delete, laptop upload and the phone QR flow with CSRF on (2026-12-13: all five worked on the preview)
+- [x] Review with the owner before Phase 2
 
 ## Phase 2: Limiter
 
@@ -38,7 +38,7 @@ Precondition: deployment T11 merged into the base branch. See `tasks/plan-csrf-a
 
 ## Phase 3: Prove it
 
-- [ ] T6: Check separate limits per visitor on a preview
+- [x] T6: Check separate limits per visitor on a preview (2026-12-13: laptop got 429 after 3 hits to a temporary route, phone on another address still got ok; route removed)
   - Acceptance: on a Vercel preview, one visitor is limited by a temporary limited route and a different visitor (different network or device) is not, which shows `ProxyFix` gives real addresses; the temporary route is removed afterwards
   - Verify: manual, using two devices or networks; note the result in the task
   - Files: `app.py` (temporary route, removed in the same task)

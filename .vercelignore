@@ -1,0 +1,12 @@
+.claude
+.venv
+.neon
+.env
+design-foundations-old
+eval
+tests
+tasks
+uploads
+node_modules
+neon.ts
+*.db

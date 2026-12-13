@@ -51,6 +51,52 @@ async function autoSave(inputevent) {
     }
 }
 
+// A reviewed letter cannot get new drafts. After the status is saved, make every Generate draft
+// button match: disabled with the reason when reviewed, enabled again when back to draft.
+// (The server enforces this too; this only keeps the page in step without a reload.)
+function syncDraftButtons(status, reviewedMessage) {
+    document.querySelectorAll(".draft-tools").forEach(function (tools) {
+        const button = tools.querySelector("[data-draft-button]");
+        const message = tools.querySelector("[data-draft-message]");
+        if (!button) return;
+        if (status === "reviewed") {
+            button.disabled = true;
+            button.title = reviewedMessage;
+            if (message) message.textContent = reviewedMessage;
+        } else {
+            button.disabled = false;
+            button.removeAttribute("title");
+            // Clear only the reviewed reason, not a message about a failed draft
+            if (message && message.textContent === reviewedMessage) message.textContent = "";
+        }
+    });
+}
+
+// Changing the Status box saves it at once, like the transcription boxes.
+async function autoSaveStatus(inputevent) {
+    const letterId = document.querySelector('[name = "id"]');
+    try {
+        const response = await fetch('/autosave-status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content
+            },
+            body: JSON.stringify({ letter: letterId.value, status: inputevent.target.value })
+        });
+        if (!response.ok) {
+            throw new Error(`Response status: ${response.status}`);
+        }
+        const result = await response.json();
+        syncDraftButtons(result.status, inputevent.target.dataset.reviewedMessage);
+    } catch (error) {
+        console.error(error.message);
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll("textarea").forEach((textarea) => textarea.addEventListener('input', debounce(autoSave)));
+    const status = document.querySelector('[name = "status"]');
+    if (status) status.addEventListener('change', autoSaveStatus);
 });

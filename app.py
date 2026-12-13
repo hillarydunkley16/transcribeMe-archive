@@ -1,20 +1,24 @@
 import os
 from functools import wraps
-from flask import Flask, flash, redirect, render_template, request, session, make_response, send_from_directory, abort, jsonify, url_for
-from flask_session import Session
+from flask import Flask, flash, redirect, render_template, request, session, make_response, Response, abort, jsonify, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime, timedelta
 from sqlalchemy.exc import SQLAlchemyError
 from pypdf import PdfReader, PdfWriter
+import io
+import mimetypes
 import re
 from urllib.parse import urlsplit
 
-import shutil
 
 from werkzeug.utils import secure_filename
 from werkzeug.exceptions import RequestEntityTooLarge
-from extensions import csrf, db
 from flask_wtf.csrf import CSRFError
+from dotenv import load_dotenv
+from config import cookie_settings, database_uri, is_production, secret_key
+import storage
+from extensions import csrf, db
 from sqlalchemy import func, or_, text, update
 from pathlib import Path
 import uuid
@@ -22,24 +26,21 @@ import uuid
 # Configure application
 app = Flask(__name__)
 
-# Configure session to use filesystem (instead of signed cookies)
-app.config["SESSION_PERMANENT"] = False
-app.config["SESSION_TYPE"] = "filesystem"
-app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=1)
 basedir = os.path.abspath(os.path.dirname(__file__))
-# Paths can be overridden with environment variables (the tests use this to stay off real data).
-# Defaults are the same files and folders the app has always used.
-if os.environ.get("LETTER_ARCHIVE_SESSION_DIR"):
-    app.config["SESSION_FILE_DIR"] = os.environ["LETTER_ARCHIVE_SESSION_DIR"]
-Session(app)
-DATABASE_PATH = os.environ.get("LETTER_ARCHIVE_DB", os.path.join(basedir, "transcribe.db"))
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + DATABASE_PATH
+load_dotenv(os.path.join(basedir, ".env"))
+# Sessions live in a signed cookie, so no server holds any state (needed on Vercel). SECRET_KEY signs it.
+app.config["SECRET_KEY"] = secret_key(os.environ.get("SECRET_KEY"))
+app.config["SESSION_PERMANENT"] = False
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=1)
+app.config.update(cookie_settings(is_production(os.environ)))
+# Behind Vercel's proxy: trust one hop for the scheme and host, so pairing links are https://
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+# The database is Postgres. DATABASE_URL comes from the environment or .env (real environment wins).
+app.config["SQLALCHEMY_DATABASE_URI"] = database_uri(os.environ.get("DATABASE_URL"))
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['UPLOAD_FOLDER'] = os.path.abspath(os.environ.get("LETTER_ARCHIVE_UPLOADS", os.path.join(basedir, "uploads")))
-# Signs the CSRF tokens. Set SECRET_KEY in the environment for any deployed copy; without it each
-# process makes its own random key, so tokens only survive until the app restarts (and break across workers).
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
-# A letter page can stay open for hours while someone types, so a token must not time out mid-session
+app.config['UPLOAD_FOLDER'] = storage.local_root()
+# CSRF tokens are signed with SECRET_KEY (set above). A letter page can stay open for hours while someone
+# types, so a token must not time out mid-session
 app.config["WTF_CSRF_TIME_LIMIT"] = None
 db.init_app(app)
 csrf.init_app(app)
@@ -63,6 +64,7 @@ LINK_EXPIRED = "This link has expired. Generate a new code on your computer."
 
 def phone_response(template, status=200, **context):
     """A phone page. The token is in the URL, so keep it out of Referer headers and caches."""
+    context.setdefault("direct_upload", storage.direct_uploads_enabled())
     response = make_response(render_template(template, **context), status)
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Cache-Control"] = "no-store"
@@ -77,7 +79,8 @@ def file_too_large(error):
             return phone_response("phone_message.html", 404, title="Link expired", message=LINK_EXPIRED)
         return phone_response("phone_upload.html", 413, token=token,
                               error_message="Those photos are too large. The limit is 25 MB in total, so send fewer photos at a time.")
-    return render_template("upload.html", error_message="That file is too large. The limit is 25 MB."), 413
+    return render_template("upload.html", error_message="That file is too large. The limit is 25 MB.",
+                           direct_upload=storage.direct_uploads_enabled()), 413
 
 CSRF_MESSAGE = "Your session expired. Reload the page and try again."
 
@@ -104,10 +107,6 @@ def too_many_requests(retry_after=60):
     return response
 
 
-with app.app_context():
-    db.create_all()
-    search.init_search_index()
-
 app.add_template_filter(search.highlight_markup, "highlight")
 app.add_template_filter(flags.render, "flagged")
 
@@ -125,6 +124,17 @@ def login_required(f):
         return f(*args, **kwargs)
 
     return decorated_function
+
+@app.route("/healthz")
+def healthz():
+    """Is the app up and the database reachable? Public, and shows nothing but the answer."""
+    try:
+        db.session.execute(text("SELECT 1"))
+    except Exception:
+        app.logger.error("Health check failed", exc_info=True)
+        return jsonify(status="unavailable"), 503
+    return jsonify(status="ok")
+
 
 @app.route("/logout", methods=["POST"])
 def logout():
@@ -147,13 +157,9 @@ def index():
         letters.filename,
         letters.letter_date,
         letters.status,
-        GROUP_CONCAT(pages.transcription, ' ') AS transcribed_pages
+        string_agg(pages.transcription, ' ' ORDER BY pages.page_number) AS transcribed_pages
     FROM letters
-    LEFT JOIN (
-        SELECT letter_id, transcription
-        FROM pages
-        ORDER BY page_number ASC
-    ) AS pages ON letters.id = pages.letter_id
+    LEFT JOIN pages ON letters.id = pages.letter_id
     WHERE letters.owner_id = :user_id
     GROUP BY letters.id
 """)
@@ -199,22 +205,143 @@ def details():
     uncertain_count = sum(flags.count(page.transcription) for page in letter.pages)
     return render_template("details.html", letter = letter, pages = letter.pages, query = query, previews = previews,
                            uncertain_count = uncertain_count,
-                           drafting_enabled = drafting.is_configured(), reviewed_message = drafting.REVIEWED_MESSAGE)
+                           drafting_enabled = drafting.is_configured(), reviewed_message = drafting.REVIEWED_MESSAGE,
+                           just_uploaded = request.args.get("uploaded") == "1")
     
     
 @app.route("/upload", methods=["GET", "POST"])
 @login_required
 def upload():
     if request.method == "GET":
-        return render_template("upload.html")
+        return render_template("upload.html", direct_upload=storage.direct_uploads_enabled())
     if request.method == "POST":
         try:
-            letter_object, pages = create_letter_from_uploads(
+            letter_object, _ = create_letter_from_uploads(
                 session["user_id"], request.files.getlist("file"),
                 request.form.get("sender"), request.form.get("recipient"), request.form.get("date"))
         except UploadRejected as rejected:
-            return render_template("upload.html", error_message=rejected.message, form=request.form), rejected.status
-        return render_template("upload.html", success_message = "File uploaded successfully", pages = pages, id = letter_object.id )
+            return render_template("upload.html", error_message=rejected.message, form=request.form,
+                                   direct_upload=storage.direct_uploads_enabled()), rejected.status
+        # Redirect so a refresh can't upload the letter again, and so the letter opens in the real editor
+        return redirect(url_for("details", id=letter_object.id, uploaded=1))
+
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+DIRECT_UPLOAD_KEY = re.compile(r"tmp/u(\d+)/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/([A-Za-z0-9._-]+\.(?:pdf|png|jpe?g))", re.IGNORECASE)
+
+
+class BlobUpload:
+    """A file that was uploaded to temporary storage, shaped like the uploads Flask receives from a form."""
+    def __init__(self, filename, data):
+        self.filename = filename
+        self.data = data
+
+    def read(self):
+        return self.data
+
+
+def load_temporary_uploads(keys):
+    """Read the files a browser put in temporary storage. keys are already checked. Raises UploadRejected."""
+    uploads, total = [], 0
+    for key in keys:
+        try:
+            data = storage.read_upload(key)
+        except storage.ScanNotFound:
+            raise UploadRejected("Those files could not be found. Please upload them again.")
+        except storage.StorageError:
+            app.logger.error("Could not read the temporary uploads", exc_info=True)
+            raise UploadRejected("Your files could not be saved right now. Please try again in a moment.", 503)
+        total += len(data)
+        if total > MAX_UPLOAD_BYTES:
+            raise UploadRejected("That is too large. The limit is 25 MB in total.", 413)
+        uploads.append(BlobUpload(key.rsplit("/", 1)[1], data))
+    return uploads
+
+
+def delete_temporary_uploads(keys):
+    """Always called afterwards, whether or not the letter was accepted."""
+    for key in keys:
+        try:
+            storage.delete_upload(key)
+        except Exception:
+            app.logger.warning("Could not delete temporary upload %s", key, exc_info=True)
+
+
+def pathnames_from(body):
+    """The list of pathnames in a JSON body, or None if the body is not shaped right."""
+    keys = body.get("pathnames") if isinstance(body, dict) else None
+    return keys if isinstance(keys, list) and all(isinstance(key, str) for key in keys) else None
+
+
+@app.route("/upload/direct", methods=["POST"])
+@login_required
+def upload_direct():
+    """The browser has uploaded the files to temporary Blob storage; file them as one letter.
+    The files are always deleted from temporary storage afterwards, whether or not the letter was accepted."""
+    body = request.get_json(silent=True)
+    keys = pathnames_from(body)
+    if keys is None:
+        return jsonify(error="Invalid request"), 400
+    if not keys:
+        return jsonify(error="Please choose a file."), 400
+
+    # Only this user's own temporary folder, and one batch at a time
+    matches = [DIRECT_UPLOAD_KEY.fullmatch(key) for key in keys]
+    if (not all(matches) or any(int(m.group(1)) != session["user_id"] for m in matches)
+            or len({m.group(2).lower() for m in matches}) != 1):
+        return jsonify(error="Those files could not be found. Please upload them again."), 400
+
+    try:
+        letter_object, _ = create_letter_from_uploads(
+            session["user_id"], load_temporary_uploads(keys), body.get("sender"), body.get("recipient"), body.get("date"))
+        return jsonify(redirect=url_for("details", id=letter_object.id, uploaded=1))
+    except UploadRejected as rejected:
+        return jsonify(error=rejected.message), rejected.status
+    finally:
+        delete_temporary_uploads(keys)
+
+
+PHONE_UPLOAD_KEY = re.compile(r"tmp/m/([0-9a-f]{16})/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/([A-Za-z0-9._-]+\.(?:png|jpe?g))", re.IGNORECASE)
+
+
+@app.route("/m/<token>/direct", methods=["POST"])
+@csrf.exempt  # the phone has no session to hold a token; the one-time URL is the credential
+def phone_upload_direct(token):
+    """The phone has uploaded its photos to temporary Blob storage. The pairing token is its credential."""
+    body = request.get_json(silent=True)
+    keys = pathnames_from(body)
+    if keys is None or not keys:
+        return phone_json(dict(error="Invalid request" if keys is None else "Please choose a file."), 400)
+    # Only the folder made from this pairing's own token, images only, one batch. Checked before the link is spent.
+    folder = pairing.hash_token(token)[:16]
+    matches = [PHONE_UPLOAD_KEY.fullmatch(key) for key in keys]
+    if (not all(matches) or any(m.group(1) != folder for m in matches)
+            or len({m.group(2).lower() for m in matches}) != 1):
+        return phone_json(dict(error="Those photos could not be found. Please send them again."), 400)
+
+    claimed = pairing.claim_pairing(token)
+    if claimed is None:
+        delete_temporary_uploads(keys)  # they sit in this link's own folder; nothing will ever use them
+        return phone_json(dict(error=LINK_EXPIRED), 404)
+    pairing_id, user_id = claimed
+    try:
+        create_letter_from_uploads(
+            user_id, load_temporary_uploads(keys), "", "", "", images_only=True,
+            before_commit=lambda letter: pairing.finish_pairing(pairing_id, letter.id))
+    except UploadRejected as rejected:
+        pairing.release_pairing(pairing_id)
+        return phone_json(dict(error=rejected.message), rejected.status)
+    finally:
+        delete_temporary_uploads(keys)
+    return phone_json(dict(ok=True))
+
+
+def phone_json(payload, status=200):
+    response = jsonify(payload)
+    response.status_code = status
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 @app.route("/pair", methods=["POST"])
 @login_required
@@ -274,11 +401,12 @@ def view_file(filename):
         page = db.session.execute(db.select(Page).filter_by(file_path = filename)).scalars().first()
         if page and page.letter.owner_id == session["user_id"]: 
             print("RIGHT OWNER")
-            return send_from_directory(app.config['UPLOAD_FOLDER'], page.file_path)
+            data = storage.read_scan(page.file_path)
+            return Response(data, mimetype=mimetypes.guess_type(page.file_path)[0] or "application/octet-stream")
         else: 
             abort(404)
        
-    except FileNotFoundError:
+    except storage.ScanNotFound:
         abort(404)
 
 class UploadRejected(Exception):
@@ -314,17 +442,15 @@ def create_letter_from_uploads(owner_id, uploads, sender, recipient, date, image
     first_name = files[0][0]
 
     id_string = str(uuid.uuid4())
-    folder = os.path.join(app.config['UPLOAD_FOLDER'], id_string)
-    os.makedirs(folder, exist_ok=True)
+    saved_keys = []  # every scan written so far, so a failed upload can remove them
     try:
         letter_object = Letter(owner_id=owner_id, letter_date=date, sender=sender, recipient=recipient, filename=first_name)
         db.session.add(letter_object)
         db.session.flush()
         if is_pdf:
-            files[0][2].save(f'{folder}/{id_string}')
-            pages = split_pdf_to_individual_files({first_name}, f'{folder}/{id_string}', folder, letter_object.id)
+            pages = split_pdf_to_individual_files(files[0][2].read(), id_string, letter_object.id, saved_keys)
         else:
-            pages = save_images_as_pages(files, folder, letter_object.id)
+            pages = save_images_as_pages(files, id_string, letter_object.id, saved_keys)
         search.reindex_letter(letter_object.id)
         if before_commit:
             before_commit(letter_object)
@@ -332,8 +458,14 @@ def create_letter_from_uploads(owner_id, uploads, sender, recipient, date, image
     except Exception as error:
         # Not a readable file (or something else failed): undo the Letter/Page rows and remove the folder
         db.session.rollback()
-        shutil.rmtree(folder, ignore_errors=True)
+        for key in saved_keys:
+            storage.delete_scan(key)
+        if isinstance(error, storage.StorageError):
+            app.logger.error("Upload failed: the scans could not be saved", exc_info=True)
+            raise UploadRejected("Your file could not be saved right now. Please try again in a moment.", 503) from error
         failed_name = error.filename if isinstance(error, UnreadableFile) else first_name
+        # The user only sees the generic message below, so keep the real reason (never the file's contents) in the log
+        app.logger.error("Upload rejected: %s could not be read", failed_name, exc_info=True)
         raise UploadRejected(f"{failed_name} could not be read. Check that it is a valid PDF, PNG or JPG.") from error
     return letter_object, pages
 
@@ -350,55 +482,39 @@ def natural_sort_key(name):
     return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", name)]
 
 
-def save_images_as_pages(images, output_dir, id):
+def save_images_as_pages(images, folder, id, saved_keys):
     """Save PNG/JPG uploads, already in page order, as page_1, page_2, ... of one letter.
-    images is a list of (sanitized name, extension, file). Raises UnreadableFile for a file that isn't really that type."""
+    images is a list of (sanitized name, extension, file). Raises UnreadableFile for a file that isn't really that type.
+    Every key written is added to saved_keys."""
     page_objects = []
     for number, (name, extension, file) in enumerate(images, start=1):
-        # Keep the extension on disk so send_from_directory serves the right content type
-        page_name = f"page_{number}{extension}"
-        page_path = os.path.join(output_dir, page_name)
-        file.save(page_path)
-        with open(page_path, "rb") as f:
-            start = f.read(8)
-        if not start.startswith(IMAGE_SIGNATURES[extension]):
+        data = file.read()
+        if not data.startswith(IMAGE_SIGNATURES[extension]):
             raise UnreadableFile(name)
-        page_object = Page(letter_id = id, page_number = number, file_path = f'{os.path.basename(output_dir)}/{page_name}', transcription = "")
+        # Keep the extension in the key so the file is served with the right content type
+        key = f"{folder}/page_{number}{extension}"
+        storage.save_scan(key, data)
+        saved_keys.append(key)
+        page_object = Page(letter_id = id, page_number = number, file_path = key, transcription = "")
         db.session.add(page_object)
         page_objects.append(page_object)
     return page_objects
 
-def split_pdf_to_individual_files(filename, input_path, output_dir, id):
- 
-    reader = PdfReader(input_path)
-    print("INPUT PATH: ", input_path)
-    total_pages = len(reader.pages)
-    # print("OUTPUT DIR: ", output_dir)
-    # print("INPUT DIR: ", input_path)
-    print("OS PATH BASENAME : ", os.path.basename(output_dir))
-    pages = []
+def split_pdf_to_individual_files(pdf_bytes, folder, id, saved_keys):
+    """Split a PDF (its bytes) into one single-page PDF per page, saved as page_1.pdf, page_2.pdf, ... Done in memory."""
+    reader = PdfReader(io.BytesIO(pdf_bytes))
     page_objects = []
     for i, page in enumerate(reader.pages):
         writer = PdfWriter()
         writer.add_page(page)
-        pages.append(f'{os.path.basename(output_dir)}/page_{i+1}.pdf')
-        """
-        letter_id = db.Column(db.Integer, db.ForeignKey("letters.id"), nullable=False)
-        page_number = db.Column(db.Integer, nullable=False)
-        file_path = db.Column(db.Text, nullable=False)
-        transcription = db.Column(db.Text)
-        """
-        page_object = Page(letter_id = id, page_number= i+1, file_path = f'{os.path.basename(output_dir)}/page_{i+1}.pdf', transcription = "")
+        out = io.BytesIO()
+        writer.write(out)
+        key = f"{folder}/page_{i + 1}.pdf"
+        storage.save_scan(key, out.getvalue())
+        saved_keys.append(key)
+        page_object = Page(letter_id = id, page_number= i+1, file_path = key, transcription = "")
         db.session.add(page_object)
-        # db.execute("INSERT INTO pages (letter_id, page_number, file_path VALUES (?, ?, ?);", i+1, output_dir)
-        # Create a unique filename for each page
-        output_filename = f"{output_dir}/page_{i + 1}.pdf"
-        # print(output_filename)
-        with open(output_filename, "wb") as out:
-            writer.write(out)
         page_objects.append(page_object)
-    print(pages)
-    print(f"Successfully split {total_pages} pages into individual files in '{output_dir}'.")
     return page_objects
 @app.route("/submit", methods = ["POST"])
 @login_required
@@ -451,7 +567,6 @@ def autosave():
     2. page id missing or not a valid number
     3. transcription missing
     4. page not found, or not yours
-
     """
     print("IN AUTOSAVE")
     
@@ -485,7 +600,36 @@ def autosave():
         db.session.rollback()
         # Handle or log the error
         raise
-        
+@app.route("/autosave-status", methods = ["POST"])
+@login_required
+def autosave_status():
+    """Save a letter's status (draft or reviewed) as soon as it is changed on the details page.
+    400: no JSON body, a missing or invalid letter id, or a status that is not allowed.
+    404: no such letter, or it belongs to someone else."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        abort(400)
+    try:
+        letter_id = int(data.get("letter"))
+    except (TypeError, ValueError):
+        abort(400)
+    status = data.get("status")
+    if status not in ("draft", "reviewed"):
+        abort(400)
+
+    letter = db.session.execute(db.select(Letter).filter_by(id=letter_id, owner_id=session["user_id"])).scalars().first()
+    if letter is None:
+        abort(404)
+
+    letter.status = status
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+    return jsonify(status=status)
+
+
 @app.route("/draft", methods=["POST"])
 @login_required
 def draft():
@@ -509,8 +653,7 @@ def draft():
         return jsonify(error=drafting.NOT_CONFIGURED_MESSAGE), 503
 
     try:
-        draft_text = drafting.draft_page(os.path.join(app.config["UPLOAD_FOLDER"], page.file_path),
-                                         drafting.model_name())
+        draft_text = drafting.draft_page(page.file_path, drafting.model_name())
     except drafting.DraftError as e:
         return jsonify(error=e.message), e.status
 
@@ -555,7 +698,6 @@ def login():
 
         # Remember which user has logged in
         session["user_id"] = user.id
-        session['current_date'] = datetime.now()
         # Redirect user to home pages
         return redirect("/")
 
@@ -614,7 +756,7 @@ def apology(message, code=400):
 @login_required
 def delete(letter_id): 
     """
-    Delete one of the user's own letters with all its pages (and its search row).
+    Delete one of the user's own letters with all its pages (its search data is part of the letter row).
     Someone else's letter looks the same as a missing one: 404.
     """
     letter = db.session.execute(db.select(Letter).filter_by(id=letter_id, owner_id = session["user_id"])).scalars().first()
@@ -623,7 +765,6 @@ def delete(letter_id):
     for page in letter.pages: 
         db.session.delete(page)
     db.session.delete(letter)
-    search.remove_letter(letter_id)
     db.session.commit()
     flash('Letter deleted')
     return redirect("/")

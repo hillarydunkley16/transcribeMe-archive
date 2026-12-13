@@ -508,7 +508,7 @@ def test_upload_button_and_keep_open_line_are_wired_for_the_working_state(client
     html = client.get("/upload").get_data(as_text=True)
     assert 'data-working="Uploading"' in html
     assert "This can take a minute. Keep this page open." in html
-    assert 'id="upload-status"' in html and 'role="status"' in html
+    assert 'id="uploadStatus"' in html and 'role="status"' in html
 
 
 def test_no_file_says_choose_at_least_one_file_and_keeps_the_fields(client):
@@ -526,18 +526,16 @@ def test_upload_error_keeps_entered_values_and_escapes_them(client):
     assert "<b>x</b>" not in html and "&lt;b&gt;x&lt;/b&gt;" in html
 
 
-def test_review_form_has_no_demo_tags_and_uses_the_tag_entry(client):
+def test_a_finished_upload_opens_the_letter_with_a_notice_and_no_demo_tags(client):
     from test_upload import PNG_BYTES
     import io
     login(client)
     response = client.post("/upload", data={"sender": "", "recipient": "", "date": "",
                            "file": (io.BytesIO(PNG_BYTES), "p1.png")}, content_type="multipart/form-data")
-    html = response.get_data(as_text=True)
-    assert "Apple" not in html and "Banana" not in html and "ui dropdown" not in html
-    assert 'id="tags_container"' in html and "tags.js" in html
-    assert re.search(r'<label[^>]*for="status"', html)
-    assert "File uploaded successfully" in html
-    assert 'name="csrf_token"' in html and 'action="/submit"' in html
+    assert response.status_code == 302
+    html = client.get(response.headers["Location"]).get_data(as_text=True)
+    assert 'role="status">Letter uploaded.' in html and 'href="/upload">Upload another letter' in html
+    assert 'id="tags_container"' in html and "Apple" not in html and "Banana" not in html
 
 
 def test_phone_panel_has_the_journey_states_and_no_inline_style(client):

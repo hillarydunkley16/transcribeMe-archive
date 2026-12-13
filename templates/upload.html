@@ -7,9 +7,8 @@
 <h1>Upload a letter</h1>
 
 {% if error_message %}<p class="msg msg--error" role="alert" id="upload-error">{{ error_message }}</p>{% endif %}
-{% if success_message %}<p class="msg" role="status">{{ success_message }}</p>{% endif %}
 
-<form action="/upload" method="post" enctype="multipart/form-data" class="upload-form" id="upload-form">
+<form action="/upload" method="post" enctype="multipart/form-data" class="upload-form" id="uploadForm"{% if direct_upload %} data-direct-upload="1" data-user-id="{{ session['user_id'] }}"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="fields">
         <div class="field"><label class="field__label" for="file">Files</label>
@@ -24,7 +23,7 @@
     </div>
     <div class="details-actions">
         <button class="btn btn--primary" type="submit" id="upload-button" data-working="Uploading">Upload</button>
-        <span id="upload-status" class="status" role="status" aria-live="polite"></span>
+        <span id="uploadStatus" class="status" role="status" aria-live="polite"></span>
     </div>
     <p class="status" id="upload-wait" hidden>This can take a minute. Keep this page open.</p>
 </form>
@@ -40,44 +39,8 @@
     </div>
 </section>
 <script src="{{ url_for('static', filename='pair.js') }}" defer></script>
-
-{% if pages %}
-<h2>Check the transcription</h2>
-<form action="/submit" method="post" class="details-form">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input name="id" value="{{ id }}" type="hidden">
-    <div class="fields">
-        <div class="field"><label class="field__label" for="status">Status</label>
-            <select class="select" id="status" name="status">
-                <option value="draft">Draft</option>
-                <option value="reviewed">Reviewed</option>
-            </select></div>
-        <div class="field field--tags"><label class="field__label" for="tag-input">Tags</label>
-            <div id="tags_container" data-tags="[]"></div></div>
-    </div>
-    {% for page in pages %}
-    <section class="page" aria-labelledby="page-label-{{ page.id }}">
-        <h3 class="page__label" id="page-label-{{ page.id }}">Page {{ loop.index }} of {{ pages | length }}</h3>
-        <div class="page__media">
-            {% if page.file_path.lower().endswith('.pdf') %}
-            <a class="pdf-link" href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank" rel="noopener">Open page {{ loop.index }} (PDF)</a>
-            <iframe class="pdf-frame" loading="lazy" title="Page {{ loop.index }} (PDF)" src="{{ url_for('view_file', filename=page.file_path) }}"></iframe>
-            {% else %}
-            <a href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank" rel="noopener">
-                <img class="page__image" src="{{ url_for('view_file', filename=page.file_path) }}" id="{{ page.id }}" alt="Page {{ loop.index }} of {{ pages | length }}">
-            </a>
-            {% endif %}
-        </div>
-        <div class="page__text">
-            <label class="sr-only" for="page-{{ page.id }}">Transcription, page {{ loop.index }} of {{ pages | length }}</label>
-            <textarea class="textarea" id="page-{{ page.id }}" placeholder="Not transcribed yet" name="{{ page.id }}">{{ page.transcription or "" }}</textarea>
-        </div>
-    </section>
-    {% endfor %}
-    <div class="details-actions">
-        <button class="btn btn--primary" type="submit">Submit transcriptions</button>
-    </div>
-</form>
-<script src="{{ url_for('static', filename='tags.js') }}" defer></script>
+{% if direct_upload %}
+<script src="{{ url_for('static', filename='vendor/blob-client.js') }}"></script>
+<script src="{{ url_for('static', filename='upload.js') }}" defer></script>
 {% endif %}
 {% endblock %}

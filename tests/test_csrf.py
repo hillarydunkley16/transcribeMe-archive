@@ -91,10 +91,8 @@ def test_upload_details_and_delete_work_with_tokens(csrf_client, models):
     token, _ = page_token(csrf_client, "/upload")
     response = csrf_client.post("/upload", data={"file": (io.BytesIO(pdf_bytes(1)), "l.pdf"), "csrf_token": token},
                                 content_type="multipart/form-data")
-    assert response.status_code == 200
-    # The page shown after an upload also has the details form. Every signed-in page also has the Log Out form's token.
-    html = response.get_data(as_text=True)
-    assert len(TOKEN_INPUT.findall(html)) == 3  # upload form, details form, Log Out
+    # A successful upload sends the user on to the details page
+    assert response.status_code == 302
 
     with models.app.app_context():
         letter = models.Letter.query.one()
@@ -122,7 +120,7 @@ import pathlib
 STATIC = pathlib.Path(__file__).resolve().parent.parent / "static"
 
 
-@pytest.mark.parametrize("path", ["/autosave", "/draft", "/pair"])
+@pytest.mark.parametrize("path", ["/autosave", "/autosave-status", "/draft", "/pair"])
 def test_each_fetch_route_rejects_a_post_without_a_token(csrf_client, path):
     response = csrf_client.post(path, json={}, headers={"Accept": "application/json"})
     assert response.status_code == 400
@@ -150,8 +148,50 @@ def test_scripts_send_the_token_header(script):
     assert 'meta[name="csrf-token"]' in source
 
 
+def test_every_post_in_a_script_sends_the_token_header():
+    # One header somewhere in a file is not enough: autosave.js makes two POSTs (text and status).
+    # Only POSTs need a token, so pair.js's GET that polls for the phone is not counted.
+    for script in ("autosave.js", "draft.js", "pair.js", "upload.js"):
+        source = (STATIC / script).read_text()
+        calls = len(re.findall(r"method:\s*['\"]POST['\"]", source))
+        headers = len(re.findall(r"X-CSRFToken", source))
+        assert headers >= calls, f"{script}: {calls} POST calls but {headers} token headers"
+
+
 def test_phone_upload_needs_no_token(csrf_client):
     # The one-time URL is the credential; the phone has no session, so it cannot hold a CSRF token.
     # Reaching the "link expired" answer (404) rather than the CSRF one (400) shows it is exempt.
     response = csrf_client.post("/m/not-a-real-token", data={})
     assert response.status_code == 404
+
+
+# ---- direct uploads (added by the deployment work) ------------------------------------------
+
+def test_laptop_direct_upload_rejects_a_post_without_a_token(csrf_client):
+    sign_in(csrf_client)
+    response = csrf_client.post("/upload/direct", json={"pathnames": []}, headers={"Accept": "application/json"})
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "Your session expired. Reload the page and try again."
+
+
+def test_laptop_direct_upload_accepts_the_token_in_the_header(csrf_client):
+    sign_in(csrf_client)
+    header_token, _ = page_token(csrf_client, "/upload")
+    response = csrf_client.post("/upload/direct", json={"pathnames": []},
+                                headers={"Accept": "application/json", "X-CSRFToken": header_token})
+    # Past the CSRF check: the route's own validation answers (no files given)
+    assert response.get_json()["error"] != "Your session expired. Reload the page and try again."
+
+
+def test_upload_script_sends_the_token_header():
+    source = (STATIC / "upload.js").read_text()
+    assert "X-CSRFToken" in source
+    assert 'meta[name="csrf-token"]' in source
+
+
+def test_phone_direct_upload_needs_no_token(csrf_client):
+    # Like /m/<token>: the one-time URL is the credential, so the route is exempt. Whatever the route
+    # itself answers (here, that nothing was sent), it must not be the CSRF "session expired" answer.
+    response = csrf_client.post("/m/not-a-real-token/direct", json={"pathnames": []},
+                                headers={"Accept": "application/json"})
+    assert response.get_json()["error"] != "Your session expired. Reload the page and try again."

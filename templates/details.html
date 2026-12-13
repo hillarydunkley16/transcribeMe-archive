@@ -15,6 +15,7 @@
 {# share-links puts "Shared" or "Not shared" here #}
 <p class="status"><span id="shared-marker"></span></p>
 {% if error_message %}<p class="msg msg--error" role="alert">{{ error_message }}</p>{% endif %}
+{% if just_uploaded %}<p class="msg" role="status">Letter uploaded. <a href="{{ url_for('upload') }}">Upload another letter</a></p>{% endif %}
 
 {% if pages %}
 <form action="/submit" method="post" class="details-form">
@@ -28,7 +29,7 @@
         <div class="field"><label class="field__label" for="date">Date</label>
             <input class="input" id="date" name="date" type="date" value="{{ letter.letter_date or '' }}"></div>
         <div class="field"><label class="field__label" for="status">Status</label>
-            <select class="select" id="status" name="status">
+            <select class="select" id="status" name="status" data-reviewed-message="{{ reviewed_message }}">
                 <option value="draft" {% if letter.status != "reviewed" %}selected{% endif %}>Draft</option>
                 <option value="reviewed" {% if letter.status == "reviewed" %}selected{% endif %}>Reviewed</option>
             </select></div>

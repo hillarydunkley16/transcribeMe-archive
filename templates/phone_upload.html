@@ -5,12 +5,17 @@
 <h1>Send photos of your letter</h1>
 <p>Take a photo of each page, in order. Then tap Send. They will appear on your computer as one letter.</p>
 {% if error_message %}<p class="msg msg--error" role="alert">{{ error_message }}</p>{% endif %}
-<form id="form" method="post" action="{{ url_for('phone_upload', token=token) }}" enctype="multipart/form-data">
+<form id="form" method="post" action="{{ url_for('phone_upload', token=token) }}" enctype="multipart/form-data"{% if direct_upload %} data-direct-upload="1" data-token="{{ token }}"{% endif %}>
     <label class="btn file-btn" for="camera">Take photos
         <input class="sr-only" id="camera" type="file" name="file" accept="image/*" capture="environment" multiple>
     </label>
     <p class="status" id="count" role="status" aria-live="polite"></p>
     <button class="btn btn--primary" id="send" type="submit">Send</button>
+    <p class="status" id="uploadStatus" role="status" aria-live="polite"></p>
 </form>
 <script src="{{ url_for('static', filename='capture.js') }}"></script>
+{% if direct_upload %}
+<script src="{{ url_for('static', filename='vendor/blob-client.js') }}"></script>
+<script src="{{ url_for('static', filename='phone-upload.js') }}"></script>
+{% endif %}
 {% endblock %}
