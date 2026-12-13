@@ -53,7 +53,7 @@ IMAGE_SIGNATURES = {
 }
 # Reject request bodies over 25 MB (Flask raises RequestEntityTooLarge, handled below)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
-from models import Letter, User, Page, Tag, RateHit  # noqa: E402
+from models import Letter, User, Page, Tag, RateHit, ShareLink  # noqa: E402
 import flags  # noqa: E402
 import search  # noqa: E402
 import drafting  # noqa: E402

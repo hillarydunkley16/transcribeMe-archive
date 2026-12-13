@@ -28,6 +28,8 @@ class Letter(db.Model):
     search_text = db.Column(db.Text)
     search_vector = db.Column(TSVECTOR, db.Computed("to_tsvector('simple', coalesce(search_text, ''))", persisted=True))
     __table_args__ = (db.Index("ix_letters_search_vector", "search_vector", postgresql_using="gin"),)
+    # The letter's share link, if it ever had one. Deleting the letter deletes the row (see sharing.py).
+    share = db.relationship("ShareLink", back_populates="letter", uselist=False, cascade="all, delete-orphan")
 
 
 class Page(db.Model):
@@ -66,3 +68,16 @@ class RateHit(db.Model):
     key = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.Integer, nullable=False)  # seconds since 1970, as in pairings
     __table_args__ = (db.Index("ix_rate_hits_lookup", "bucket", "key", "created_at"),)
+
+
+class ShareLink(db.Model):
+    """Whether a letter's share link is on, and which generation it is on. The token itself is never stored:
+    sharing.make_token signs it with SECRET_KEY each time it is needed."""
+    __tablename__ = "share_links"
+    id = db.Column(db.Integer, primary_key=True)
+    letter_id = db.Column(db.Integer, db.ForeignKey("letters.id"), nullable=False, unique=True)
+    generation = db.Column(db.Integer, nullable=False, default=0)
+    active = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.Integer, nullable=False)  # seconds since 1970, as in pairings
+    turned_off_at = db.Column(db.Integer)
+    letter = db.relationship("Letter", back_populates="share")
