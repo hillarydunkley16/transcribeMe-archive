@@ -900,3 +900,12 @@ def test_whole_journey_create_open_turn_off_new_link(csrf_client, app, models):
     assert second_url != first_url
     assert relative.get(first_path).status_code == 404
     assert relative.get("/" + second_url.split("/", 3)[3]).status_code == 200
+
+
+def test_shared_pages_send_no_referrer_even_though_owner_pages_do_not(client, models, sharing):
+    login(client)
+    lid = made(models, transcription="x")
+    token = shared_link(models, sharing, lid)
+    client.post("/logout")
+    assert 'name="referrer" content="no-referrer"' in get_as(client, f"/s/{token}").get_data(as_text=True)
+    assert 'name="referrer" content="no-referrer"' in get_as(client, "/s/not-a-link").get_data(as_text=True)
