@@ -91,6 +91,8 @@ CSRF_MESSAGE = "Your session expired. Reload the page and try again."
 @app.errorhandler(CSRFError)
 def csrf_failed(error):
     """A form or fetch arrived without a valid token: JSON for fetch calls, the apology page for forms."""
+    # The reason is short text such as "The referrer header is missing." It never contains the token.
+    app.logger.warning("CSRF check failed on %s %s: %s", request.method, request.path, error.description)
     if request.accept_mimetypes.best == "application/json" or request.is_json:
         return jsonify(error=CSRF_MESSAGE), 400
     return apology(CSRF_MESSAGE)

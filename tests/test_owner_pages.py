@@ -590,3 +590,55 @@ def test_expired_link_page_says_how_to_get_a_new_code(client):
     assert "Generate a new code on your computer" in html
     assert re.search(r'<main[^>]*class="[^"]*\bcapture\b', html)
     assert "<style" not in html
+
+
+# ---------- Over HTTPS the CSRF check wants a same-site Referer, so owner pages must allow one ----------
+
+HTTPS = "https://localhost"
+
+
+def browser_posts(client, form_path, post_path, data):
+    """Load a page over HTTPS, then post its form the way a browser would: send a Referer only if the page's
+    own referrer policy lets the browser send one to the same site."""
+    page = client.get(form_path, base_url=HTTPS)
+    html = page.get_data(as_text=True)
+    policy = re.search(r'<meta name="referrer" content="([^"]+)"', html).group(1)
+    token = re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
+    headers = {} if policy in ("no-referrer", "origin-when-cross-origin-never") else {"Referer": f"{HTTPS}{form_path}"}
+    return client.post(post_path, data={**data, "csrf_token": token}, base_url=HTTPS, headers=headers)
+
+
+def test_register_and_login_forms_work_over_https_with_csrf_on(csrf_client):
+    response = browser_posts(csrf_client, "/register", "/register",
+                             {"username": "alice", "password": "pw", "confirmation": "pw"})
+    assert response.status_code == 302, response.get_data(as_text=True)[:300]
+    response = browser_posts(csrf_client, "/login", "/login", {"username": "alice", "password": "pw"})
+    assert response.status_code == 302, response.get_data(as_text=True)[:300]
+
+
+@pytest.mark.parametrize("path", ["/login", "/register"])
+def test_owner_pages_let_the_browser_send_a_same_site_referrer(client, path):
+    html = client.get(path).get_data(as_text=True)
+    assert 'name="referrer" content="same-origin"' in html
+
+
+def test_signed_in_owner_pages_use_same_origin_too(client, models):
+    login(client)
+    lid = make_search_letter(models, "alice", "x")
+    for path in ("/", "/upload", f"/details?id={lid}"):
+        assert 'name="referrer" content="same-origin"' in client.get(path).get_data(as_text=True), path
+
+
+def test_pages_that_carry_a_secret_in_the_address_still_send_no_referrer(client):
+    login(client)
+    token = client.post("/pair").get_json()["url"].rsplit("/m/", 1)[1]
+    client.post("/logout")
+    assert 'name="referrer" content="no-referrer"' in client.get(f"/m/{token}").get_data(as_text=True)
+
+
+def test_a_csrf_failure_is_logged_with_its_reason_but_never_the_token(csrf_client, caplog):
+    import logging
+    with caplog.at_level(logging.WARNING):
+        csrf_client.post("/login", data={"username": "a", "password": "b", "csrf_token": "abc.def.ghi"})
+    messages = " ".join(record.getMessage() for record in caplog.records)
+    assert "CSRF check failed" in messages and "abc.def.ghi" not in messages
