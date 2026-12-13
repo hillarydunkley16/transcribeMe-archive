@@ -27,7 +27,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
 ### Checkpoint A: Postgres
 - [x] Full suite green against Postgres, no SQLite left in `app.py`, `search.py`, `pairing.py` or `conftest.py`
 - [x] `grep -rn "sqlite\|fts5\|GROUP_CONCAT" *.py tests` finds nothing unexpected (one hit: the test that refuses a sqlite URL)
-- [ ] Review with human before proceeding
+- [x] Review with human before proceeding
 
 ## Phase 2: Serverless-ready app
 
@@ -52,9 +52,9 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Files: `vercel.json`, `.gitignore`, `README.md`
 
 ### Checkpoint B: It boots on Vercel
-- [ ] Preview serves the app over HTTPS and sessions work across invocations
-- [ ] No secret in `git status` or the build output
-- [ ] Review with human before proceeding
+- [x] Preview serves the app over HTTPS and sessions work across invocations
+- [x] No secret in `git status` or the build output
+- [x] Review with human before proceeding
 
 ## Phase 3: Scans on Blob
 
@@ -74,8 +74,8 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Files: `app.py`, `templates/phone_upload.html`, `static/pair.js`, `pairing.py`, `tests/test_pairing.py`
 
 ### Checkpoint C: Uploads work on Vercel
-- [ ] 10 MB PDF and phone photos upload on the preview and display only for their owner
-- [ ] No leftover temporary blobs after success or failure
+- [ ] 10 MB PDF and phone photos upload on the preview and display only for their owner (phone photos and owner-only display confirmed; the 10 MB PDF was not separately recorded)
+- [ ] No leftover temporary blobs after success or failure (not checked)
 - [ ] Review with human before proceeding
 
 ## Phase 4: Finish
@@ -96,6 +96,6 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Files: `README.md`, `SPEC-deployment.md`
 
 ### Checkpoint D: Complete
-- [ ] All nine success criteria met
-- [ ] `vercel deploy --prod` only after your explicit go-ahead
-- [ ] Ready for review
+- [x] All nine success criteria met
+- [x] `vercel deploy --prod` only after your explicit go-ahead
+- [x] Ready for review

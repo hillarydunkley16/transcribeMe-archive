@@ -138,3 +138,18 @@ Coverage target: every route in the protected list has a no-token test. No perce
 
 1. **Order.** Build this after deployment T11, as recommended above, or sooner (CSRF half first on the current stack)?
 2. `/logout` stays a GET until `owner-ui-refresh`. Is that fine?
+
+## Results (2026-12-13)
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Session-bound POST routes return 400 without a token and work with one | Pass: `tests/test_csrf.py`, including `/autosave-status` and the direct-upload routes |
+| 2 | Phone routes work without a token and are the only exempt routes | Pass: `/m/<token>` and `/m/<token>/direct` are exempt, tested |
+| 3 | Autosave, drafting, laptop upload and phone pairing work on a preview with CSRF on | Pass: owner clicked through all five on a preview, including delete |
+| 4 | A token works after more than an hour | Pass: `WTF_CSRF_TIME_LIMIT = None`, tested |
+| 5 | `ratelimit.allow` meets the limiter tests; `too_many_requests()` returns 429 with `Retry-After` | Pass: `tests/test_ratelimit.py`; the limiter is now used by the bad-link and notes routes |
+| 6 | Two visitors do not share a limit on the preview | Pass: laptop got 429 after 3 hits, phone on another address still got 200 |
+| 7 | Existing tests pass unchanged, plus new tests | Pass with one change: `test_upload_details_and_delete_work_with_tokens` was updated for the redirect after upload |
+| 8 | `requirements.txt` pins Flask-WTF; `init_db.py` creates `rate_hits` | Pass: `Flask-WTF==1.2.2`; `create_all` covers the model. `init_db.py` was run on dev and production. I did not run a separate table check on production. |
+
+Found along the way: the status dropdown's autosave fetch needed the token header (fixed in `feature/autosave-status`, with a test that counts POST calls against token headers in each script).

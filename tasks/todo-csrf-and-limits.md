@@ -45,7 +45,7 @@ Precondition: deployment T11 merged into the base branch. See `tasks/plan-csrf-a
   - **ASK FIRST:** deploying the preview, and running `scripts/init_db.py` anywhere but the test database
 
 ### Checkpoint B: module done
-- [ ] Full suite passes
-- [ ] All eight success criteria in `SPEC-csrf-and-limits.md` checked off
-- [ ] `letter-notes` and `share-links` can import `ratelimit.allow` and `too_many_requests`
-- [ ] Owner confirms before `design-system` and `owner-ui-refresh` start
+- [x] Full suite passes (329 on the autosave-status merge; 628 Python and 56 JS on main at ba2b5be per the later build)
+- [x] All eight success criteria in `SPEC-csrf-and-limits.md` checked off (see Results in the spec)
+- [x] `letter-notes` and `share-links` can import `ratelimit.allow` and `too_many_requests`
+- [x] Owner confirms before `design-system` and `owner-ui-refresh` start
