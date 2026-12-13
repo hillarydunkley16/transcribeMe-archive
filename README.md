@@ -1,14 +1,53 @@
-# YOUR PROJECT TITLE
+# Letter Archive
 
 #### Video Demo:
 
 #### Description:
 
-TODO
+Letter Archive is a private web app for keeping handwritten family letters. You photograph or scan a letter, upload its pages, type out what it says beside each scan, and later find any letter by searching for a word in it. It is built for one family's collection, so everything is private by default: you only ever see your own letters, and the only way anyone else sees one is a link you choose to make.
 
-# Letter Archive
+**What you can do**
 
-A private web app for uploading scanned letters, transcribing them and searching them. It is a CS50 final project that works fully without AI, with Claude planned for first-draft transcriptions.
+- **Keep letters.** Register, log in, and add a letter with a sender, a recipient and a date, which can be partial or unknown. Upload its pages as images or a PDF. The pages stay in order.
+- **Transcribe beside the scan.** Each page shows its image next to a text box. Typing saves by itself, and a letter is marked draft or reviewed. The status saves as soon as you change it.
+- **Upload from a phone.** The upload page shows a QR code. Scan it, take photos of the pages, and the letter appears on the computer. The phone needs no login, because the one-time code in the link is the credential. It expires after about ten minutes.
+- **Get a first draft from Claude.** A "Generate draft" button sends one page image to Claude and fills the text box with a first reading. It keeps the original spelling and line breaks, and marks `[illegible]`, `[word?]` and crossed-out text. It never overwrites text you have already written or reviewed, and it says clearly when a call fails. On five pages of my own handwriting, the model I chose (Sonnet) had a mean word error of 7.7%, against 41.0% for the smaller Haiku, so Sonnet is the default. The comparison is in `eval/RESULTS.md`.
+- **Check the uncertain words.** Words Claude was unsure of are underlined, and a "Words to check" list with Next and Mark checked buttons walks you through them.
+- **Search.** Full-text search over every transcription, with matching words highlighted. Search uses Postgres's built-in full-text indexes.
+- **Share with relatives.** One private link per letter lets anyone read it without an account. They see the scans beside the transcriptions, can add a note under a name they type, and can change nothing else. The owner can turn a link off or replace it.
+
+**Why it is built the way it is**
+
+- **Share links are never stored.** A link is the letter id, a generation number and an HMAC signature made with the app's secret key. The database only records whether sharing is on and the current generation, so a copy of the database alone cannot reveal a working link. Turning a link off, or making a new one, kills the old address. Every kind of bad link shows the same page, so nobody can tell whether a letter exists.
+- **It runs on Vercel, which has no permanent disk.** Scans go to a private Vercel Blob store and are read back through the app, so only a letter's owner (or someone holding its share link) can see an image. The laptop uploads straight from the browser to Blob, which gets around the size limit on a serverless request. The database is Neon Postgres.
+- **The rate limiter lives in the database.** Serverless functions share no memory, so a counter in the app would reset on every request. Counts are stored in a `rate_hits` table. It limits bad share-link guesses and notes from relatives.
+- **CSRF protection, with deliberate exceptions.** Every form and every `fetch` call that changes data sends a token. The phone upload routes and the relatives' note post are exempt on purpose: neither has a session for another site to ride on, and a signed or one-time link is the credential instead.
+- **Claude is only called from the server.** The API key is an environment variable and never reaches the browser. A draft call is capped at 50 seconds with one retry so the worst case fits inside the function's 120 second limit.
+- **Everything was built test first.** The test suite has more than 600 Python tests and more than 50 JavaScript tests, and each feature has a written spec (`SPEC-*.md`) and a task plan (`tasks/`).
+
+**Where things are**
+
+| File or folder | What it does |
+|---|---|
+| `app.py` | The Flask app: routes for login, upload, details, search, autosave, drafts, phone pairing, share links and notes |
+| `models.py`, `schema.py` | The database tables, and `init_db()`, the one place tables and indexes get created |
+| `storage.py` | Saves, reads and deletes scans on local disk or Vercel Blob, so the rest of the app never touches paths |
+| `drafting.py` | Builds the Claude request and keeps only the transcription from the reply |
+| `search.py` | Full-text search and highlighting |
+| `flags.py`, `static/flags.js` | The rule for finding uncertain words, shared by Python and JavaScript |
+| `sharing.py`, `notes.py` | Signed share links, and checking and saving notes from relatives |
+| `pairing.py` | One-time phone upload tokens, stored only as hashes |
+| `ratelimit.py` | The database-backed rate limiter |
+| `templates/`, `static/` | Pages, styles and the scripts for autosave, drafts, uploads, the QR flow and notes |
+| `api/blob-token.ts` | The small function that lets the browser upload straight to Blob |
+| `scripts/` | `init_db.py`, a script that loads sample pages into a demo account, and the model comparison |
+| `tests/` | The Python test suite |
+
+The sections below cover setup, versions, data, rules and deploying to Vercel. The live app is at https://letter-archive-six.vercel.app.
+
+## Project notes
+
+It is a CS50 final project. It works fully without AI, and Claude adds first drafts for the transcriber to review.
 
 ## Tech Stack
 
