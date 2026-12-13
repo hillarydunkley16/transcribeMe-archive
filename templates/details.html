@@ -90,5 +90,6 @@
 <p>This letter has no pages.</p>
 <p><a class="btn btn--primary" href="{{ url_for('upload') }}">Upload a letter</a></p>
 {% endif %}
+{% set variant = "owner" %}
 {% include "_notes.html" %}
 {% endblock %}

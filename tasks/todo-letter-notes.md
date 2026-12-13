@@ -12,7 +12,7 @@ See `tasks/plan-letter-notes.md`. Copy: `JOURNEY.md` screen 10 and flows F2, F3 
   - Verify: `.venv/bin/python -m pytest tests/ -v`; a test asserts there is no edit route; remove a note in Chrome and see focus land on the Notes heading
   - Files: `templates/_notes.html`, `templates/details.html`, `templates/index.html`, `app.py`, `tests/test_notes.py`
 
-- [ ] T3: Public note post
+- [x] T3: Public note post
   - Acceptance: `POST /s/<token>/notes` is exempt from CSRF (one commented line), limited to 5 a minute per visitor and 20 an hour per link (429 with text kept), refuses the 201st note on a letter with a plain message, saves a valid note and redirects 303 to `#notes`, re-renders with inline messages and kept text on invalid input, shows "Not saved" and keeps the text on a database failure; a bad or off token returns the bad-link 404 with the typed name and note escaped in a copyable block and **nothing saved**
   - Verify: `.venv/bin/python -m pytest tests/test_notes.py -v` including hostile text, rate limits for two visitors, and the nothing-saved test
   - Files: `app.py`, `templates/bad_link.html`, `tests/test_notes.py`

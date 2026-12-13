@@ -204,3 +204,19 @@ mark { background: var(--surface-tint); color: var(--text); font-weight: var(--w
   transform: translateY(-200%);
 }
 .skip-link:focus { transform: none; }
+
+/* Notes: pencil notes in a margin. Muted italic serif, name and date beneath, a hairline on the left, nothing else. */
+.notes__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }
+.note { padding-inline-start: var(--space-4); border-inline-start: var(--rule-hair) var(--rule-style) var(--note-rule); }
+.note__text { margin: 0; font: italic var(--weight-regular) var(--text-sm)/var(--leading-note) var(--font-serif); color: var(--text-note); white-space: pre-wrap; overflow-wrap: anywhere; }
+.note__by { margin: var(--space-1) 0 0; font: var(--weight-regular) var(--text-xs)/var(--leading-ui) var(--font-sans); color: var(--text-muted); }
+.notes__empty { color: var(--text-muted); }
+.notes__form { margin-block-start: var(--space-6); max-width: var(--measure-reading); }
+.notes__form .textarea { width: 100%; min-height: 6rem; }
+.notes__form .btn { width: 100%; }
+@media (min-width: 48rem) { .notes__form .btn { width: auto; } }
+.notes > .status { margin-block-end: var(--space-4); }
+.echo { margin-block-start: var(--space-6); }
+.echo__text { margin: 0; padding: var(--space-3); border: var(--rule-hair) var(--rule-style) var(--border); white-space: pre-wrap; overflow-wrap: anywhere; font: var(--weight-regular) var(--text-base)/var(--leading-ui) var(--font-sans); }
+.echo h2 { font-size: var(--text-base); margin: 0 0 var(--space-2); }
+.echo p { margin: 0 0 var(--space-3); }

@@ -1,0 +1,9 @@
+{# Shown only when a note was posted to a bad link: what the person typed, so it is not lost. Never stored. #}
+{% if echo %}
+<section class="echo" aria-labelledby="echo-heading">
+    <h2 id="echo-heading">Your note, in case you want to keep it</h2>
+    <p>It wasn't saved. Select the text below to copy it.</p>
+    <pre class="echo__text" tabindex="0">{% if echo.name %}Name: {{ echo.name }}
+{% endif %}Note: {{ echo.text }}</pre>
+</section>
+{% endif %}

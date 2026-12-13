@@ -549,3 +549,283 @@ def test_deleting_a_letter_now_says_it_deletes_the_notes_too(client, models, sha
 def test_the_details_page_loads_notes_js(client, models):
     login(client)
     assert "notes.js" in details_html(client, made(models))
+
+
+# ---------- T3: the public note post ----------
+
+BAD_TEXT = "It may have been typed wrong, or it may have been turned off. Ask the person who sent it to you for a new link."
+STABLE_HEADERS = ("Content-Type", "X-Robots-Tag", "Referrer-Policy", "Cache-Control")
+
+
+def shared(models, sharing, **kwargs):
+    """A letter with a live link, owned by a user who is not signed in. Returns (letter id, token)."""
+    with models.app.app_context():
+        if not models.User.query.filter_by(username="alice").first():
+            models.db.session.add(models.User(username="alice", hash="not-a-real-hash"))
+            models.db.session.commit()
+    lid = made(models, **kwargs)
+    with models.app.app_context():
+        return lid, sharing.create_link(letter_obj(models, lid))
+
+
+def public_post(client, token, name="Aunt Martha", text="That is Joe on the left.", visitor="10.0.0.1", path=None):
+    return client.post(path or f"/s/{token}/notes", data={"name": name, "text": text}, environ_overrides={"REMOTE_ADDR": visitor})
+
+
+def count_notes(models):
+    with models.app.app_context():
+        return models.Note.query.count()
+
+
+def test_a_relative_adds_a_note_with_no_account_and_no_csrf_token(csrf_client, models, sharing):
+    _, token = shared(models, sharing)
+    response = public_post(csrf_client, token)               # csrf_client: protection on, and no session at all
+    assert response.status_code == 303
+    assert response.headers["Location"].startswith(f"/s/{token}") and response.headers["Location"].endswith("#notes")
+    assert count_notes(models) == 1
+
+
+def test_the_note_is_saved_as_typed_under_the_typed_name_and_shows_at_the_end(client, models, sharing, notes):
+    lid, token = shared(models, sharing)
+    add(models, notes, lid, "Ada", "Earlier note", now=1000)
+    public_post(client, token, name="  Aunt   Martha ", text="  The farm photo.  ")
+    html = client.get(f"/s/{token}").get_data(as_text=True)
+    section = notes_section(html)
+    assert section.index("Earlier note") < section.index("The farm photo.")
+    assert "Aunt Martha, " in section
+    with models.app.app_context():
+        assert [(n.author_name, n.text) for n in notes.list_notes(letter_obj(models, lid))][-1] == ("Aunt Martha", "The farm photo.")
+
+
+def test_a_relative_can_type_any_name_even_the_owners(client, models, sharing, notes):
+    lid, token = shared(models, sharing)
+    public_post(client, token, name="alice")
+    with models.app.app_context():
+        assert notes.list_notes(letter_obj(models, lid))[0].author_name == "alice"
+
+
+def test_the_post_sets_no_cookie_and_keeps_the_shared_page_headers(client, models, sharing):
+    _, token = shared(models, sharing)
+    response = public_post(client, token)
+    assert response.headers.getlist("Set-Cookie") == []
+    assert response.headers["X-Robots-Tag"] == "noindex, nofollow"
+    assert response.headers["Referrer-Policy"] == "no-referrer" and response.headers["Cache-Control"] == "no-store"
+    page = client.get(response.headers["Location"].split("#")[0])
+    assert page.headers.getlist("Set-Cookie") == []
+
+
+def test_note_added_is_shown_once_after_a_post_and_not_on_a_plain_visit(client, models, sharing):
+    _, token = shared(models, sharing)
+    location = public_post(client, token).headers["Location"].split("#")[0]
+    after = client.get(location).get_data(as_text=True)
+    assert re.search(r'<p[^>]*role="status"[^>]*>Note added\.</p>', notes_section(after))
+    assert "Note added." not in client.get(f"/s/{token}").get_data(as_text=True)
+
+
+def test_the_shared_page_has_the_relative_form_and_words(client, models, sharing):
+    _, token = shared(models, sharing)
+    section = notes_section(client.get(f"/s/{token}").get_data(as_text=True))
+    assert re.search(r"Everyone with this link can see notes\. Names aren(?:&#39;|')t checked\.", section)
+    assert re.search(r"No notes yet\. If you know something about this letter, such as who is in it or where it was written, you can add it below\.", section)
+    assert re.search(r'<form[^>]*method="post"[^>]*action="/s/%s/notes"|<form[^>]*action="/s/%s/notes"[^>]*method="post"' % (token, token), section)
+    assert re.search(r'<label[^>]*for="note-name"[^>]*>Your name</label>', section)
+    assert re.search(r'<input[^>]*id="note-name"[^>]*name="name"', section)
+    assert re.search(r"Shown beside your note\. It isn(?:&#39;|')t checked, and everyone with this link can see it\.", section)
+    assert re.search(r'<label[^>]*for="note-text"[^>]*>Add a note</label>', section)
+    assert re.search(r'<button[^>]*type="submit"[^>]*>Add note</button>', section)
+    assert 'name="csrf_token"' not in section and "Posting as" not in section and "Remove" not in section
+
+
+def test_relatives_never_see_remove_controls_on_existing_notes(client, models, sharing, notes):
+    lid, token = shared(models, sharing)
+    add(models, notes, lid, "Ada", "A note")
+    section = notes_section(client.get(f"/s/{token}").get_data(as_text=True))
+    assert "A note" in section and "/delete" not in section and "Remove" not in section
+
+
+def test_hostile_notes_come_out_as_plain_text_on_the_shared_page(client, models, sharing):
+    _, token = shared(models, sharing)
+    public_post(client, token, name="<img src=x onerror=alert(1)>", text="<script>alert(1)</script> https://example.com")
+    section = notes_section(client.get(f"/s/{token}").get_data(as_text=True))
+    assert "<script>alert" not in section and "<img src=x" not in section and "&lt;script&gt;" in section
+    assert 'href="https://example.com' not in section
+
+
+# ----- when the note is not good -----
+
+def test_an_empty_note_and_name_come_back_with_messages_text_kept_and_nothing_saved(client, models, sharing):
+    _, token = shared(models, sharing)
+    response = public_post(client, token, name="", text="   ")
+    assert response.status_code == 400
+    section = notes_section(response.get_data(as_text=True))
+    assert re.search(r'<p[^>]*id="note-name-error"[^>]*>Add your name so people know who wrote this\.</p>', section)
+    assert re.search(r'<p[^>]*id="note-text-error"[^>]*>Write a note to add it\.</p>', section)
+    assert re.search(r'<input[^>]*id="note-name"[^>]*autofocus|<input[^>]*autofocus[^>]*id="note-name"', section)
+    assert section.count("autofocus") == 1                       # only the first bad field
+    assert count_notes(models) == 0
+
+
+def test_only_the_bad_field_is_flagged_and_focused(client, models, sharing):
+    _, token = shared(models, sharing)
+    response = public_post(client, token, name="Ada", text="")
+    section = notes_section(response.get_data(as_text=True))
+    assert "note-name-error" not in section and "note-text-error" in section
+    assert re.search(r'<textarea[^>]*autofocus', section)
+    assert 'value="Ada"' in section                                # the good field keeps its value
+
+
+def test_a_too_long_note_keeps_the_typed_text_and_says_how_much_to_cut(client, models, sharing):
+    _, token = shared(models, sharing)
+    typed = "word " * 250
+    response = public_post(client, token, text=typed)
+    assert response.status_code == 400
+    html = response.get_data(as_text=True)
+    assert "This note is 1,249 characters. The limit is 1,000, so 249 need to go." in html
+    assert typed.strip() in notes_section(html) and 'value="Aunt Martha"' in notes_section(html)
+    assert count_notes(models) == 0
+
+
+def test_a_failed_save_keeps_everything_typed_and_says_so(client, models, sharing, notes, monkeypatch):
+    _, token = shared(models, sharing)
+
+    def boom(*args, **kwargs):
+        raise SQLAlchemyError("down")
+    monkeypatch.setattr(notes, "add_note", boom)
+    response = public_post(client, token, text="Please keep me")
+    assert response.status_code == 500
+    section = notes_section(response.get_data(as_text=True))
+    assert re.search(r'<p[^>]*role="alert"[^>]*>Not saved\. Your note didn(?:&#39;|\')t go through\. What you typed is still here\. Try again in a moment\.</p>', section)
+    assert "Please keep me" in section and 'value="Aunt Martha"' in section
+    assert count_notes(models) == 0
+
+
+# ----- limits -----
+
+def test_the_sixth_note_in_a_minute_from_one_visitor_is_refused_and_another_visitor_is_not(client, models, sharing):
+    _, token = shared(models, sharing)
+    assert [public_post(client, token, visitor="10.0.0.1").status_code for _ in range(5)] == [303] * 5
+    sixth = public_post(client, token, text="Sixth note, keep me", visitor="10.0.0.1")
+    assert sixth.status_code == 429 and sixth.headers["Retry-After"] == "60"
+    section = notes_section(sixth.get_data(as_text=True))
+    assert "Sixth note, keep me" in section and 'value="Aunt Martha"' in section
+    assert re.search(r'<p[^>]*role="alert"[^>]*>', section)
+    assert count_notes(models) == 5
+    assert public_post(client, token, visitor="10.0.0.2").status_code == 303
+
+
+def test_twenty_notes_an_hour_per_link_and_other_links_are_not_affected(client, models, sharing, app):
+    app.config["NOTE_MINUTE_LIMIT"] = 1000
+    _, token = shared(models, sharing, filename="a.png")
+    _, other = shared(models, sharing, filename="b.png")
+    assert [public_post(client, token, visitor=f"10.1.0.{n}").status_code for n in range(20)] == [303] * 20
+    refused = public_post(client, token, visitor="10.1.1.1")
+    assert refused.status_code == 429 and refused.headers["Retry-After"] == "3600"
+    assert count_notes(models) == 20
+    assert public_post(client, other, visitor="10.1.1.1").status_code == 303
+
+
+def test_the_201st_note_on_a_letter_is_refused_plainly(client, models, sharing, notes):
+    lid, token = shared(models, sharing)
+    with models.app.app_context():
+        letter = letter_obj(models, lid)
+        for n in range(200):
+            notes.add_note(letter, "Ada", f"Note {n}", now=1000 + n)
+    response = public_post(client, token, text="One too many")
+    assert response.status_code == 400
+    assert "This letter already has 200 notes, the most it can hold. No more can be added." in response.get_data(as_text=True)
+    assert count_notes(models) == 200
+
+
+# ----- a bad link at post time -----
+
+def get_bad_link(client, path="/s/not-a-link"):
+    return client.get(path, environ_overrides={"REMOTE_ADDR": "10.9.9.9"})
+
+
+def test_a_bad_token_gets_the_bad_link_page_with_the_typed_text_and_saves_nothing(client, models, sharing):
+    shared(models, sharing)
+    response = public_post(client, "not-a-real-token", name="Aunt Martha", text="Line one\nLine two", visitor="10.9.9.9")
+    html = response.get_data(as_text=True)
+    assert response.status_code == 404 and BAD_TEXT in html and "This link isn't working" in html
+    assert "Your note, in case you want to keep it" in html
+    assert "It wasn&#39;t saved. Select the text below to copy it." in html or "It wasn't saved. Select the text below to copy it." in html
+    assert "Name: Aunt Martha" in html and "Note: Line one\nLine two" in html
+    assert count_notes(models) == 0
+
+
+def test_a_bad_note_post_matches_a_bad_page_load_except_for_the_echo_block(client, models, sharing):
+    shared(models, sharing)
+    load = get_bad_link(client)
+    post = public_post(client, "not-a-link", visitor="10.9.9.8")
+    assert post.status_code == load.status_code == 404
+    for header in STABLE_HEADERS:
+        assert post.headers.get(header) == load.headers.get(header), header
+    names = lambda r: sorted(h for h in r.headers.keys() if h not in ("Date", "Content-Length"))
+    assert names(post) == names(load)
+    assert post.headers.getlist("Set-Cookie") == load.headers.getlist("Set-Cookie") == []
+    load_html, post_html = load.get_data(as_text=True), post.get_data(as_text=True)
+    for fixed in ("<title>Link not working</title>", "<h1>This link isn't working</h1>", BAD_TEXT):
+        assert fixed in load_html and fixed in post_html, fixed
+    assert "Your note, in case you want to keep it" in post_html and "Your note" not in load_html
+
+
+def test_a_turned_off_link_and_an_unknown_link_answer_a_note_post_identically(client, models, sharing):
+    lid, token = shared(models, sharing)
+    with models.app.app_context():
+        sharing.turn_off(letter_obj(models, lid))
+    off = public_post(client, token, visitor="10.2.0.1")
+    unknown = public_post(client, "1-1-" + "A" * 43, visitor="10.2.0.2")
+    assert off.status_code == unknown.status_code == 404
+    assert off.get_data() == unknown.get_data()
+    assert count_notes(models) == 0
+
+
+def test_the_echo_block_is_plain_escaped_text(client, models, sharing):
+    html = public_post(client, "nope", name="<b>x</b>", text="<script>alert(1)</script> \"quoted\" & more", visitor="10.3.0.1").get_data(as_text=True)
+    assert "<script>alert" not in html and "<b>x</b>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html and "&lt;b&gt;x&lt;/b&gt;" in html
+
+
+def test_a_blank_name_leaves_the_name_line_out_of_the_echo(client, models, sharing):
+    html = public_post(client, "nope", name="", text="Just a note", visitor="10.3.0.2").get_data(as_text=True)
+    assert "Note: Just a note" in html and "Name:" not in html
+
+
+def test_a_very_long_echo_is_cut_so_the_page_cannot_be_used_to_bounce_big_text(client, models, sharing):
+    html = public_post(client, "nope", name="n" * 500, text="x" * 20000, visitor="10.3.0.3").get_data(as_text=True)
+    assert "x" * 5000 in html and "x" * 5001 not in html
+    assert "n" * 200 in html and "n" * 201 not in html
+
+
+def test_an_encoded_slash_token_and_a_wrong_method_are_bad_links_too(client, models, sharing):
+    lid, token = shared(models, sharing)
+    odd = public_post(client, token, path="/s/a%2Fb/notes", visitor="10.4.0.1")
+    assert odd.status_code == 404 and BAD_TEXT in odd.get_data(as_text=True)
+    wrong = client.get(f"/s/{token}/notes", environ_overrides={"REMOTE_ADDR": "10.4.0.2"})
+    assert wrong.status_code == 404 and BAD_TEXT in wrong.get_data(as_text=True)
+    assert count_notes(models) == 0
+
+
+def test_bad_token_note_posts_count_toward_the_bad_link_limit_and_still_echo(client, models, sharing, app):
+    app.config["BAD_LINK_LIMIT"] = 2
+    codes = [public_post(client, "nope", text=f"note {n}", visitor="10.5.0.1").status_code for n in range(3)]
+    assert codes == [404, 404, 429]
+    limited = public_post(client, "nope", text="keep this text", visitor="10.5.0.1")
+    assert limited.status_code == 429 and "keep this text" in limited.get_data(as_text=True)
+
+
+def test_a_failed_save_never_logs_the_note_or_the_name(client, models, sharing, notes, monkeypatch, caplog):
+    """A database error carries the statement's values, so the log may say what failed but never what was typed."""
+    import logging
+    lid, token = shared(models, sharing)
+
+    def boom(*args, **kwargs):
+        raise SQLAlchemyError("[parameters: ('Aunt Martha', 'a private family secret')]")
+    monkeypatch.setattr(notes, "add_note", boom)
+    with caplog.at_level(logging.DEBUG):
+        public_post(client, token, name="Aunt Martha", text="a private family secret")
+        login(client)
+        client.post(f"/details/{lid}/notes", data={"text": "a private family secret"})
+    logged = " ".join(record.getMessage() + str(record.exc_info) for record in caplog.records)
+    assert "private family secret" not in logged and "Aunt Martha" not in logged
+    assert "Could not save a note" in logged

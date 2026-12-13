@@ -200,6 +200,8 @@ Set these for every environment you deploy (`npx vercel@latest env add NAME prod
 | `DATABASE_URL` | Neon connection string for that environment, pooled (`-pooler` in the host). It must start with `postgresql://`. |
 | `SECRET_KEY` | A long random string that signs the login cookie and the share links. Changing it logs everyone out and turns off every share link. |
 | `BAD_LINK_LIMIT` | Optional. How many bad share-link requests one visitor may make a minute before getting a 429. Default 30. |
+| `NOTE_MINUTE_LIMIT` | Optional. Notes one visitor may add a minute to a shared letter. Default 5. |
+| `NOTE_HOUR_LIMIT` | Optional. Notes a shared letter's link may take an hour, from everyone. Default 20. |
 | `ANTHROPIC_API_KEY` | Your Claude API key. |
 | `STORAGE_BACKEND` | `blob`. Leave it unset locally to keep scans on disk. |
 | `BLOB_READ_WRITE_TOKEN` | The token for the Blob store. Connecting the store to the project in the Vercel dashboard is not enough: copy the token, for example from a Preview variable, and add it for each environment. |

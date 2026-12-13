@@ -6,6 +6,7 @@ from models import Note
 
 NAME_LIMIT = 80
 NOTE_LIMIT = 1000
+MAX_NOTES = 200      # a letter holds at most this many notes
 
 
 def validate(name, text):
@@ -44,3 +45,8 @@ def list_notes(letter):
 def remove_note(note):
     db.session.delete(note)
     db.session.commit()
+
+
+def is_full(letter):
+    """True once a letter holds as many notes as it can."""
+    return db.session.scalar(db.select(db.func.count()).select_from(Note).where(Note.letter_id == letter.id)) >= MAX_NOTES

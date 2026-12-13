@@ -32,6 +32,6 @@
 <p>This letter has no pages yet.</p>
 {% endfor %}
 
-{# letter-notes fills this in. The anchor stays here so "Jump to notes" always has somewhere to go. #}
-<section id="notes" aria-label="Notes"></section>
+{% set variant = "relative" %}
+{% include "_notes.html" %}
 {% endblock %}
