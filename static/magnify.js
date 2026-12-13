@@ -61,10 +61,10 @@ document.addEventListener("DOMContentLoaded", function(){
     //get image
     //add event listener
     //call magnify on the image 
-    const images = document.querySelectorAll("img")
-    console.log(images)
-    if (images){
-        images.forEach((image) => magnify(image.id, 3))
-    }
+    // Only on a wide screen with a mouse. On a phone a touch drag would be swallowed by the glass,
+    // and tapping the image opens it full size instead.
+    if (!window.matchMedia("(min-width: 48rem) and (hover: hover)").matches) return
+    const images = document.querySelectorAll("img.page__image")
+    images.forEach((image) => magnify(image.id, 3))
     
 })

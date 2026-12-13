@@ -1,7 +1,9 @@
 document.addEventListener('DOMContentLoaded', function(){
     const container = document.getElementById('tags_container');
     const input = document.createElement('input');
-    input.placeholder = 'Type to add...';   // no name: the typed text itself is not submitted
+    input.id = 'tag-input';
+    input.className = 'input';
+    input.placeholder = 'Type a tag, then press Enter';   // no name: the typed text itself is not submitted
     const list = document.createElement('ul');
     list.setAttribute('name', 'tags_list');
 

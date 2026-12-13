@@ -1,56 +1,64 @@
-{% extends "layout.html" %}
+{% extends "owner.html" %}
 
-{% block title %}
-    DETAILS
-{% endblock %}
+{% block title %}{{ letter.filename or "Letter" }}{% endblock %}
 
 {% block main %}
-<script src="{{ url_for('static', filename='autosave.js') }}" defer></script>   
-<script src="{{ url_for('static', filename='magnify.js') }}" defer></script> 
-<script src = "{{url_for('static', filename = 'tags.js')}}" defer></script>
+<script src="{{ url_for('static', filename='autosave.js') }}" defer></script>
+<script src="{{ url_for('static', filename='magnify.js') }}" defer></script>
+<script src="{{ url_for('static', filename='tags.js') }}" defer></script>
+<script src="{{ url_for('static', filename='owner.js') }}" defer></script>
 {% if drafting_enabled %}<script src="{{ url_for('static', filename='draft.js') }}" defer></script>{% endif %}
-<link rel="stylesheet" href="{{ url_for('static', filename='index.css') }}">
 
-{% if pages%}
-<!-- make a page to dynamically view a given letter and update the transcription -->
-    <form action = "/submit" method = "post">
+<p><a href="{{ url_for('index') }}">All letters</a></p>
+<h1>{{ letter.filename }}</h1>
+{# share-links puts "Shared" or "Not shared" here #}
+<p class="status"><span id="shared-marker"></span></p>
+{% if error_message %}<p class="msg msg--error" role="alert">{{ error_message }}</p>{% endif %}
+
+{% if pages %}
+<form action="/submit" method="post" class="details-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div id="tags_container" data-tags='{{ letter.tags | map(attribute="name") | list | tojson }}'></div>
-    <input name = "id" value = "{{letter.id}}" type = "hidden" />
-    <div class="row mb-3">
-        <div class="col-md-4"><label class="form-label" for="sender">Sender</label>
-            <input class="form-control" id="sender" name="sender" type="text" value="{{ letter.sender or '' }}"></div>
-        <div class="col-md-4"><label class="form-label" for="recipient">Recipient</label>
-            <input class="form-control" id="recipient" name="recipient" type="text" value="{{ letter.recipient or '' }}"></div>
-        <div class="col-md-4"><label class="form-label" for="date">Date</label>
-            <input class="form-control" id="date" name="date" type="date" value="{{ letter.letter_date or '' }}"></div>
+    <input name="id" value="{{ letter.id }}" type="hidden">
+    <div class="fields">
+        <div class="field"><label class="field__label" for="sender">Sender</label>
+            <input class="input" id="sender" name="sender" type="text" value="{{ letter.sender or '' }}"></div>
+        <div class="field"><label class="field__label" for="recipient">Recipient</label>
+            <input class="input" id="recipient" name="recipient" type="text" value="{{ letter.recipient or '' }}"></div>
+        <div class="field"><label class="field__label" for="date">Date</label>
+            <input class="input" id="date" name="date" type="date" value="{{ letter.letter_date or '' }}"></div>
+        <div class="field"><label class="field__label" for="status">Status</label>
+            <select class="select" id="status" name="status">
+                <option value="draft" {% if letter.status != "reviewed" %}selected{% endif %}>Draft</option>
+                <option value="reviewed" {% if letter.status == "reviewed" %}selected{% endif %}>Reviewed</option>
+            </select></div>
+        <div class="field field--tags"><label class="field__label" for="tag-input">Tags</label>
+            <div id="tags_container" data-tags='{{ letter.tags | map(attribute="name") | list | tojson }}'></div></div>
     </div>
-    <select name = "status">
-        <option value ="draft" {% if letter.status != "reviewed" %}selected{% endif %}>
-            Draft
-        </option>
-        <option value ="reviewed" {% if letter.status == "reviewed" %}selected{% endif %}>
-            Reviewed
-        </option>
-    </select>
+    <div class="details-actions">
+        <button class="btn btn--primary" type="submit" id="update-details">Update details</button>
+        <span id="details-status" class="status" role="status" aria-live="polite"></span>
+    </div>
 
-    {% for page in pages%}
-    <div class="container">
-        <div class="row ">
-        <div class="col-md-6">
+    <p class="status" id="orientation">{{ pages | length }} page{{ '' if pages | length == 1 else 's' }}.<span id="uncertain-count"></span></p>
+    <div id="orientation-actions"></div>
+    <p class="advisory status">Editing is easier on a laptop. The boxes still work here and save as you type.</p>
+
+    {% for page in pages %}
+    <section class="page" aria-labelledby="page-label-{{ page.id }}">
+        <h2 class="page__label" id="page-label-{{ page.id }}">Page {{ loop.index }} of {{ pages | length }}</h2>
+        <div class="page__media">
             {% if page.file_path.lower().endswith('.pdf') %}
-            <iframe class="float-right" src="{{ url_for('view_file', filename=page.file_path) }}" width="100%" height="500px"></iframe>
+            <a class="pdf-link" href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank" rel="noopener">Open page {{ loop.index }} (PDF)</a>
+            <iframe class="pdf-frame" loading="lazy" title="Page {{ loop.index }} (PDF)" src="{{ url_for('view_file', filename=page.file_path) }}"></iframe>
             {% else %}
-            <!-- Images have no built-in zoom, so clicking opens the full-size image in a new tab -->
             <div class="img-magnifier-container">
-                <!-- <a href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank"> -->
-                    <img class="img-fluid" src="{{ url_for('view_file', filename=page.file_path) }}" id="{{ page.id }}" alt="Page {{ page.page_number }}">
-                <!-- </a> -->
+                <a href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank" rel="noopener">
+                    <img class="page__image" src="{{ url_for('view_file', filename=page.file_path) }}" id="{{ page.id }}" alt="Page {{ loop.index }} of {{ pages | length }}">
+                </a>
             </div>
-            
             {% endif %}
         </div>
-        <div class="col-md-6">
+        <div class="page__text">
             {% set preview = previews.get(page.id) if previews else none %}
             {% if preview %}
             <div class="matches" aria-label="Matches for {{ query }}">
@@ -58,41 +66,24 @@
                 <div>{{ preview }}</div>
             </div>
             {% endif %}
-            <textarea class="float-right form-control form-control-lg" placeholder = "Transcription text here..." name = "{{page.id}}">{{ page.transcription or "" }}</textarea>
-            <p></p>
+            <label class="sr-only" for="page-{{ page.id }}">Transcription, page {{ loop.index }} of {{ pages | length }}</label>
+            <textarea class="textarea" id="page-{{ page.id }}" placeholder="Not transcribed yet" name="{{ page.id }}">{{ page.transcription or "" }}</textarea>
+            <p class="status" data-autosave-status role="status" aria-live="polite"></p>
             {% if drafting_enabled %}
-            <div class="draft-tools mb-2" data-page="{{ page.id }}">
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-draft-button
+            <div class="draft-tools" data-page="{{ page.id }}">
+                <button type="button" class="btn" data-draft-button
                     {% if letter.status == "reviewed" %}disabled title="{{ reviewed_message }}"{% endif %}>Generate draft</button>
-                <span class="draft-message" data-draft-message role="status" aria-live="polite">{% if letter.status == "reviewed" %}{{ reviewed_message }}{% endif %}</span>
-                <p class="draft-note text-muted small mb-0" data-draft-note hidden>Draft from Claude, please check.</p>
+                <span class="status" data-draft-message role="status" aria-live="polite">{% if letter.status == "reviewed" %}{{ reviewed_message }}{% endif %}</span>
+                <p class="status" data-draft-note hidden>Draft from Claude, please check.</p>
             </div>
             {% endif %}
         </div>
-        </div>
-    </div>
-    {% endfor %}    
-    <button type = "submit">Update details</button>
-    </form>
-    {% endif %}
-    {% if error_message %}
-    <p>{{ error_message }}</p>
-    {% endif %}
-    <!-- <script>
-        const input = document.createElement('input');
-        input.placeholder = 'Type to add...';
-        const list = document.createElement('ul');
-        
-        input.addEventListener('keydown', e => {
-          if (e.key === 'Enter' && input.value.trim()) {
-            e.preventDefault();
-            const li = document.createElement('li');
-            li.textContent = input.value.trim(); // new user entry
-            list.appendChild(li);
-            input.value = '';
-          }
-        });
-        
-        document.getElementById('container').append(input, list);
-        </script> -->
+    </section>
+    {% endfor %}
+</form>
+<div id="notes"></div>
+{% else %}
+<p>This letter has no pages.</p>
+<p><a class="btn btn--primary" href="{{ url_for('upload') }}">Upload a letter</a></p>
+{% endif %}
 {% endblock %}

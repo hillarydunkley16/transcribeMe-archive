@@ -1,5 +1,6 @@
 {% extends "shell.html" %}
 {# The owner's page frame: nav and flash line on the bare shell. Renamed layout.html when Bootstrap goes. #}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/owner.css') }}">{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/owner.css') }}">{% endblock %}
 {% block nav %}{% include "_nav.html" %}{% endblock %}
 {% block flash %}{% include "_flash.html" %}{% endblock %}

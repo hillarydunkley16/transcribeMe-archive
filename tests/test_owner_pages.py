@@ -345,3 +345,126 @@ def test_owner_css_follows_the_design_rules():
     assert all(q.strip() in ("(min-width: 48rem)", "(min-width: 72rem)", "(min-width:48rem)", "(min-width:72rem)") for q in queries)
     # index.js hides rows with the hidden attribute; the stacked layout must not override it
     assert re.search(r"\.data\[hidden\]\s*\{\s*display:\s*none", css)
+
+
+# ---- T5: details ---------------------------------------------------------------------------
+
+from test_search import make_letter as make_search_letter, page_ids
+
+
+def details(client, letter_id, **params):
+    response = client.get("/details", query_string={"id": letter_id, **params})
+    assert response.status_code == 200
+    return response.get_data(as_text=True)
+
+
+def add_page(models, letter_id, number, file_path, text=""):
+    with models.app.app_context():
+        models.db.session.add(models.Page(letter_id=letter_id, page_number=number, file_path=file_path, transcription=text))
+        models.db.session.commit()
+
+
+def test_details_is_on_the_owner_layout_with_a_back_link(client, models):
+    login(client)
+    html = details(client, make_search_letter(models, "alice", "text", filename="scan.png"))
+    assert "css/tokens.css" in html and "bootstrap" not in html.lower() and "index.css" not in html
+    assert re.search(r'<a [^>]*href="/"[^>]*>All letters</a>', html)
+    assert re.search(r"<h1>scan.png</h1>", html)
+
+
+def test_orientation_line_counts_pages(client, models):
+    login(client)
+    one = details(client, make_search_letter(models, "alice", "text"))
+    assert ">1 page.<" in one
+    many = details(client, make_search_letter(models, "alice", pages=["a", "b", "c"]))
+    assert ">3 pages.<" in many
+
+
+def test_each_page_is_labelled_page_n_of_total(client, models):
+    login(client)
+    html = details(client, make_search_letter(models, "alice", pages=["a", "b"]))
+    assert "Page 1 of 2" in html and "Page 2 of 2" in html
+
+
+def test_image_pages_link_to_the_full_image_in_a_new_tab(client, models):
+    login(client)
+    html = details(client, make_search_letter(models, "alice", "text"))
+    assert re.search(r'<a [^>]*href="/upload/x/page_1.png"[^>]*target="_blank"[^>]*rel="noopener"', html) \
+        or re.search(r'<a [^>]*target="_blank"[^>]*href="/upload/x/page_1.png"', html)
+    assert 'alt="Page 1' in html
+
+
+def test_pdf_pages_have_an_open_page_link_and_a_laptop_frame(client, models):
+    login(client)
+    letter_id = make_search_letter(models, "alice", "text")
+    add_page(models, letter_id, 2, "x/doc.pdf")
+    html = details(client, letter_id)
+    assert re.search(r'<a [^>]*href="/upload/x/doc.pdf"[^>]*>Open page 2 \(PDF\)</a>', html)
+    assert re.search(r'<iframe[^>]*src="/upload/x/doc.pdf"', html)
+
+
+def test_phone_advisory_line_is_present(client, models):
+    login(client)
+    assert "Editing is easier on a laptop" in details(client, make_search_letter(models, "alice", "text"))
+
+
+def test_each_page_box_has_a_label_a_placeholder_and_a_status_line_after_it(client, models):
+    login(client)
+    letter_id = make_search_letter(models, "alice", "")
+    html = details(client, letter_id)
+    page_id = page_ids(models, letter_id)[0]
+    assert re.search(r'<label[^>]*for="page-%d"[^>]*>Transcription, page 1 of 1</label>' % page_id, html)
+    # autosave.js writes into the element right after the box, so it must be the status line
+    assert re.search(r'<textarea[^>]*placeholder="Not transcribed yet"[^>]*name="%d"[^>]*></textarea>\s*<p[^>]*data-autosave-status[^>]*role="status"' % page_id, html)
+
+
+def test_fields_have_labels_and_the_update_button_follows_them(client, models):
+    login(client)
+    html = details(client, make_search_letter(models, "alice", "text", sender="Ada"))
+    for field_id, text in (("sender", "Sender"), ("recipient", "Recipient"), ("date", "Date"), ("status", "Status")):
+        assert re.search(r'<label[^>]*for="%s"[^>]*>%s</label>' % (field_id, text), html), field_id
+    assert html.index('name="sender"') < html.index("Update details") < html.index("Page 1 of 1")
+    assert re.search(r'id="details-status"[^>]*role="status"', html)
+
+
+def test_no_pages_state_links_to_upload(client, models):
+    login(client)
+    letter_id = make_search_letter(models, "alice", "x")
+    with models.app.app_context():
+        models.db.session.query(models.Page).delete()
+        models.db.session.commit()
+    html = details(client, letter_id)
+    assert "This letter has no pages" in html and re.search(r'<a [^>]*href="/upload"', html)
+
+
+def test_hooks_for_later_modules_exist_as_empty_containers(client, models):
+    login(client)
+    html = details(client, make_search_letter(models, "alice", "text"))
+    for hook in ("shared-marker", "uncertain-count", "orientation-actions", "notes"):
+        assert re.search(r'id="%s"[^>]*></(span|div)>' % hook, html), hook
+
+
+def test_autosave_script_uses_the_new_wording_and_alerts_on_failure():
+    source = open(os.path.join(ROOT, "static", "autosave.js")).read()
+    for text in ('"Saving"', '"Saved"', "Not saved. Your text is still here. Keep typing, or press Update details to try again."):
+        assert text in source
+    assert "role" in source and "alert" in source
+    assert "Saved!" not in source and "Saving..." not in source and "Failed to save" not in source
+
+
+def test_magnifier_only_runs_on_a_wide_screen_with_a_mouse():
+    source = open(os.path.join(ROOT, "static", "magnify.js")).read()
+    assert "matchMedia" in source and "48rem" in source and "hover: hover" in source
+
+
+def test_details_css_follows_the_design_rules():
+    test_owner_css_follows_the_design_rules()
+    css = open(os.path.join(ROOT, "static", "css", "owner.css")).read()
+    assert ".page" in css and ".advisory" in css and ".pdf-frame" in css
+
+
+def test_owner_pages_carry_the_token_that_autosave_and_draft_read(client, models):
+    # autosave.js, draft.js and pair.js read this meta tag; without it every save would fail
+    login(client)
+    html = details(client, make_search_letter(models, "alice", "text"))
+    assert re.search(r'<meta name="csrf-token" content="[^"]+">', html)
