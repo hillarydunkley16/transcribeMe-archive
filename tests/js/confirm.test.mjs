@@ -1,8 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 
-const { confirmModel, keyAction } = createRequire(import.meta.url)("../../static/confirm.js");
+// Load the browser script the way a page would, with a fake `module`. Using require() would break when a
+// package.json further up the folder tree says "type": "module", because Node would read the file as ESM.
+const sandbox = { module: { exports: {} } };
+vm.runInNewContext(readFileSync(new URL("../../static/confirm.js", import.meta.url), "utf8"), sandbox);
+const { confirmModel, keyAction } = sandbox.module.exports;
 
 test("builds the question, Yes and Keep labels from the form data", () => {
   const m = confirmModel({ question: "Delete this letter?", verb: "delete", working: "Deleting" });
