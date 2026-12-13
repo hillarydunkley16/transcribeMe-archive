@@ -81,6 +81,11 @@
 .upload-form .fields { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .upload-form .details-actions { margin-block-start: var(--space-5); }
 .phone-upload { margin-block-start: var(--space-7); max-width: 32rem; }
+/* A laptop sets the phone option beside the form so nothing needs scrolling; a phone stacks them */
+@media (min-width: 48rem) {
+  .upload-layout { display: grid; grid-template-columns: minmax(0, 32rem) minmax(0, 20rem); column-gap: var(--space-8); align-items: start; }
+  .upload-layout .phone-upload { margin-block-start: 0; }
+}
 .phone-upload > * + * { margin-block-start: var(--space-3); }
 .phone-upload__qr { max-width: 14rem; }
 .phone-upload__qr svg { display: block; width: 100%; height: auto; }
