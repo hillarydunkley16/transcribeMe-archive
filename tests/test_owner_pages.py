@@ -95,7 +95,7 @@ def test_logout_with_a_post_clears_the_session(client):
 def test_pages_not_yet_moved_still_have_a_working_logout_button(client):
     # layout.html (old) stays until the last task, so its Log Out must be a POST too
     login(client)
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/upload").get_data(as_text=True)
     assert re.search(r'<form action="/logout" method="post">', html)
     assert 'href="/logout"' not in html
 
@@ -218,3 +218,130 @@ def test_auth_field_names_and_actions_are_unchanged(client):
     assert 'action="/register"' in register_html
     for name in ("username", "password", "confirmation"):
         assert f'name="{name}"' in register_html
+
+
+# ---- T4: index and inline delete confirm ---------------------------------------------------
+
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def make_letter(models, owner="alice", filename="l1.pdf", sender="Ann", recipient="Bo", text="", status="draft",
+                tags=(), date="1944-05-01"):
+    with models.app.app_context():
+        user = models.User.query.filter_by(username=owner).one()
+        letter = models.Letter(owner_id=user.id, filename=filename, sender=sender, recipient=recipient,
+                               letter_date=date, status=status)
+        models.db.session.add(letter)
+        models.db.session.flush()
+        models.db.session.add(models.Page(letter_id=letter.id, page_number=1, file_path=f"{filename}.png",
+                                          transcription=text))
+        for name in tags:
+            models.db.session.add(models.Tag(letter_id=letter.id, name=name))
+        models.db.session.commit()
+        models.search.reindex_letter(letter.id)
+        return letter.id
+
+
+def index_html(client):
+    return client.get("/").get_data(as_text=True)
+
+
+def test_index_is_on_the_owner_layout(client):
+    login(client)
+    html = index_html(client)
+    assert "css/tokens.css" in html and "bootstrap" not in html.lower() and "INDEX PAGE" not in html
+    assert "<h1>" in html
+
+
+def test_no_letters_state_has_a_real_upload_button(client):
+    login(client)
+    html = index_html(client)
+    assert "You haven&#39;t added any letters yet." in html or "You haven't added any letters yet." in html
+    assert re.search(r'<a [^>]*class="btn btn--primary"[^>]*href="/upload"|<a [^>]*href="/upload"[^>]*class="btn btn--primary"', html)
+
+
+def test_letter_rows_show_the_fields_and_status_word(client, models):
+    login(client)
+    make_letter(models, text="Dear Bo, hello there", tags=["war"])
+    html = index_html(client)
+    assert re.search(r'<a href="/details\?id=\d+">l1.pdf</a>', html)
+    assert "Ann" in html and "Bo" in html and "1944-05-01" in html
+    assert ">Draft<" in html
+    assert "Dear Bo, hello there" in html
+    assert 'data-tag="war"' in html
+
+
+def test_letter_with_no_transcription_says_not_transcribed_yet(client, models):
+    login(client)
+    make_letter(models, text="")
+    assert "Not transcribed yet" in index_html(client)
+
+
+def test_filter_hooks_for_index_js_are_kept(client, models):
+    login(client)
+    make_letter(models, tags=["war"])
+    html = index_html(client)
+    assert 'class="data"' in html and "data-tags=" in html and "data-date=" in html
+    for hook in ('id="datePicker"', 'id="tagFilter"', 'id="resetBtn"', 'id="searchForm"'):
+        assert hook in html
+    assert "index.js" in html
+
+
+def test_every_search_and_filter_control_has_a_visible_label(client, models):
+    login(client)
+    make_letter(models)
+    html = index_html(client)
+    for field_id, text in (("search", "Search"), ("datePicker", "Date"), ("tagFilter", "Tag")):
+        assert re.search(r'<label[^>]*for="%s"[^>]*>%s</label>' % (field_id, text), html), field_id
+
+
+def test_a_filter_with_no_matches_has_a_hidden_message_for_the_script_to_show(client, models):
+    login(client)
+    make_letter(models)
+    assert re.search(r'id="noMatches"[^>]*hidden', index_html(client))
+
+
+def test_search_that_finds_nothing_offers_clear_the_search(client, models):
+    login(client)
+    make_letter(models, text="garden")
+    html = client.get("/?q=zzzz").get_data(as_text=True)
+    assert "No letters match" in html and "Clear the search" in html
+
+
+def test_delete_uses_the_inline_confirm_not_a_browser_dialog(client, models):
+    login(client)
+    make_letter(models)
+    html = index_html(client)
+    form = re.search(r'<form[^>]*action="/delete/\d+"[^>]*>.*?</form>', html, re.S).group(0)
+    assert "data-confirm-question=\"Delete this letter and its pages? It can't be undone.\"" in form
+    assert 'data-confirm-verb="delete"' in form and "data-confirm-trigger" in form
+    assert 'name="csrf_token"' in form and 'method="post"' in form.lower()
+    assert "confirm(" not in html and "onsubmit" not in html
+    assert "btn-danger" not in html
+
+
+def test_delete_then_shows_letter_deleted(client, models):
+    login(client)
+    letter_id = make_letter(models)
+    response = client.post(f"/delete/{letter_id}", follow_redirects=True)
+    html = response.get_data(as_text=True)
+    assert "Letter deleted" in html and 'role="status"' in html
+
+
+def test_index_error_message_is_an_alert(client):
+    login(client)
+    html = client.get("/").get_data(as_text=True)
+    assert 'role="alert"' not in html  # only drawn when there is an error_message
+
+
+def test_owner_css_follows_the_design_rules():
+    css = re.sub(r"/\*.*?\*/", "", open(os.path.join(ROOT, "static", "css", "owner.css")).read(), flags=re.S)
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css)
+    assert not re.search(r"https?://", css) and "position: fixed" not in css and "position:fixed" not in css
+    assert not re.search(r"\bmax-width\s*:\s*\d+(rem|px)\s*\)", css)
+    queries = re.findall(r"@media\s*([^{]+)\{", css)
+    assert all(q.strip() in ("(min-width: 48rem)", "(min-width: 72rem)", "(min-width:48rem)", "(min-width:72rem)") for q in queries)
+    # index.js hides rows with the hidden attribute; the stacked layout must not override it
+    assert re.search(r"\.data\[hidden\]\s*\{\s*display:\s*none", css)

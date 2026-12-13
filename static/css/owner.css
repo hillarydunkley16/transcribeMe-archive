@@ -1,0 +1,35 @@
+/* Page layout for the owner's pages. Tokens only; components.css holds the parts. Two breakpoints only. */
+
+/* The index: one stacked entry per letter on a phone, a table from 48rem */
+.search { display: grid; gap: var(--space-3); margin-block-end: var(--space-4); }
+.search .field { margin: 0; }
+.search .btn--primary { width: 100%; }
+@media (min-width: 48rem) {
+  .search { grid-template-columns: 2fr 1fr 1fr auto auto; align-items: end; }
+  .search .btn--primary { width: auto; }
+}
+
+.table a { overflow-wrap: anywhere; }
+.table .snippet { color: var(--text); max-width: var(--measure-reading); }
+.table .none { color: var(--text-muted); }
+.table thead { position: absolute; opacity: 0; width: var(--space-1); height: var(--space-1); overflow: hidden; }
+.table, .table tbody, .table tr, .table td { display: block; }
+.table tr { padding-block: var(--space-4); border-top: var(--rule-hair) var(--rule-style) var(--border-faint); }
+.table td { border: 0; padding: 0 0 var(--space-1); }
+.table td.fn { font-size: var(--text-base); font-weight: var(--weight-strong); }
+.table .btn--text { margin-inline-start: calc(-1 * var(--space-3)); }
+.table .tag-link { margin-inline-end: var(--space-3); }
+@media (min-width: 48rem) {
+  .table { display: table; }
+  .table thead { position: static; opacity: 1; width: auto; height: auto; overflow: visible; display: table-header-group; }
+  .table tbody { display: table-row-group; }
+  .table tr { display: table-row; padding: 0; border: 0; }
+  .table td { display: table-cell; border-top: var(--rule-hair) var(--rule-style) var(--border-faint); padding: var(--space-3) var(--space-3) var(--space-3) 0; vertical-align: top; }
+  .table td.fn { font-size: var(--text-sm); font-weight: var(--weight-regular); }
+  .table .btn--text { margin-inline-start: 0; }
+}
+/* index.js hides rows that a date or tag filter rules out; the layout above must not undo that */
+.data[hidden] { display: none; }
+
+.empty { display: grid; gap: var(--space-4); justify-items: start; max-width: var(--measure-reading); }
+.empty p { font: var(--weight-regular) var(--text-lg)/var(--leading-reading) var(--font-serif); }

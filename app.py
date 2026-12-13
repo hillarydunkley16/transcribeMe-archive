@@ -621,5 +621,5 @@ def delete(letter_id):
     db.session.delete(letter)
     search.remove_letter(letter_id)
     db.session.commit()
-    flash('Item deleted successfully.')
+    flash('Letter deleted')
     return redirect("/")

@@ -25,6 +25,9 @@ document.addEventListener("DOMContentLoaded", function(){
             item.hidden = !((!selectedDate || rowDate === selectedDate)
                 && (!selectedTag || rowTags(item).includes(selectedTag)));
         });
+        // When a date or tag rules out every letter, say so instead of showing an empty table
+        const noMatches = document.getElementById('noMatches');
+        if (noMatches) noMatches.hidden = !data.length || [...data].some(item => !item.hidden);
     }
     datePicker.addEventListener('change', applyFilters);
     tagFilter.addEventListener('change', applyFilters);

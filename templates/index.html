@@ -1,87 +1,62 @@
-{% extends "layout.html" %}
+{% extends "owner.html" %}
 
-{% block title %}
-    Index
-{% endblock %}
+{% block title %}Letters{% endblock %}
 
 {% block main %}
-<script src="{{ url_for('static', filename='index.js') }}" defer></script>   
-   <h1>INDEX PAGE</h1>
-   {% if has_letters %}
-   <div class="container">
-    <div class="row justify-content-center">
-      <div class="col-md-6">
-        <form id="searchForm" action="{{ url_for('index') }}" method="get" class="search-container">
-          <input id = "search" name="q" value="{{ query }}" type="search" class="form-control search-input" placeholder="Search letters..." aria-label="Search letters">
-          <button type="submit" id="searchBtn">Search</button>
-          <input id = "datePicker" type="date" class="form-control">
-          <select id="tagFilter" class="form-control"><option value="">All tags</option></select>
-          <a href="{{ url_for('index') }}" id="resetBtn" role="button">Reset</a>
-        </form>
-      </div>
-    </div>
-  </div>
-   {% if searched %}
-   <p>{{ letters | length }} letter{{ '' if letters | length == 1 else 's' }} match "{{ query }}", best match first.</p>
-   {% endif %}
-   {% if searched and not letters %}
-   <p>No letters match "{{ query }}". <a href="{{ url_for('index') }}">Clear the search</a></p>
-   {% else %}
-        <table>
-            <thead>
-                <tr>
-                    <th>Filename</th>
-                    <th>Date</th>
-                    <th>Sender</th>
-                    <th>Recipient</th>
-                    <th>Status</th>
-                    <th>Tags</th>
-                    <th>Transcription</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for letter in letters %}
-               
-                    <tr class = "data" data-id = "{{letter.id}}" data-tags='{{ letter.tags | tojson }}'>
-                      
-                        <td data-filename = "{{letter.filename}}"> <a href = "{{url_for('details', id = letter.id, q = query or none)}}">{{letter.filename}} </a></td>
-                      
-                        <td data-date = "{{letter.letter_date}}">{{letter.letter_date}}</td>
-                        <td>{{letter.sender}}</td>
-                        <td>{{letter.recipient}}</td>
-                        <td>{{letter.status}}</td>
-                        <td>
-                            {% for tag in (letter.tags ) if tag %}
-                            <a href="#" class="tag-link" data-tag="{{ tag }}">{{ tag }}</a><br>
-                            {% endfor %}
-                        </td>
-                        <td>
-                            {% if letter.snippet %}
-                            {{ letter.snippet | highlight }}
-                            {% else %}
-                            {{ (letter.transcribed_pages or "") | truncate(80) }}
-                            {% endif %}
-                        </td>
-                        <td>
-                            <form action="{{ url_for('delete', letter_id=letter.id) }}" method="POST" 
-                            style="display:inline;" 
-                            onsubmit="return confirm('Are you sure you want to delete this item?');">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn-danger" >Delete</button>
-                            </form>
-                        </td>
-                    </tr>
-               
-                
-                {% endfor %}
-            </tbody>
-        </table>
-        {% endif %}
-       
-        {% else %}
-        <p>Click upload to upload a letter</p>
-   {% endif %}
-   {% if error_message %}
-    <p>{{ error_message }}</p>
-   {% endif %}
+<script src="{{ url_for('static', filename='index.js') }}" defer></script>
+<h1>Letters</h1>
+{% if error_message %}<p class="msg msg--error" role="alert">{{ error_message }}</p>{% endif %}
+{% if has_letters %}
+<form id="searchForm" class="search" role="search" aria-label="Search letters" action="{{ url_for('index') }}" method="get">
+    <div class="field"><label class="field__label" for="search">Search</label>
+        <input class="input" id="search" name="q" value="{{ query }}" type="search" placeholder="Words in a letter"></div>
+    <div class="field"><label class="field__label" for="datePicker">Date</label>
+        <input class="input" id="datePicker" type="date"></div>
+    <div class="field"><label class="field__label" for="tagFilter">Tag</label>
+        <select class="select" id="tagFilter"><option value="">All tags</option></select></div>
+    <button class="btn btn--primary" type="submit" id="searchBtn">Search</button>
+    <a class="btn btn--text" href="{{ url_for('index') }}" id="resetBtn">Reset</a>
+</form>
+{% if searched %}
+<p class="status">{{ letters | length }} letter{{ '' if letters | length == 1 else 's' }} match "{{ query }}", best match first.</p>
+{% endif %}
+{% if searched and not letters %}
+<p>No letters match "{{ query }}". <a href="{{ url_for('index') }}">Clear the search</a></p>
+{% else %}
+<p id="noMatches" class="status" hidden>No letters match these filters. <a href="{{ url_for('index') }}">Clear the filters</a></p>
+<table class="table">
+    <thead>
+        <tr><th>Letter</th><th>From and to</th><th>Date</th><th>Status</th><th>Tags</th><th>Snippet</th><th><span class="sr-only">Actions</span></th></tr>
+    </thead>
+    <tbody>
+        {% for letter in letters %}
+        <tr class="data" data-id="{{ letter.id }}" data-tags='{{ letter.tags | tojson }}'>
+            <td class="fn" data-filename="{{ letter.filename }}"><a href="{{ url_for('details', id=letter.id, q=query or none) }}">{{ letter.filename }}</a></td>
+            <td>{{ letter.sender or "" }}{% if letter.sender and letter.recipient %} to {% endif %}{{ letter.recipient or "" }}</td>
+            <td data-date="{{ letter.letter_date or '' }}">{{ letter.letter_date or "" }}</td>
+            {# share-links adds a "Shared" word after the status #}
+            <td><span class="status {{ 'status--reviewed' if letter.status | lower == 'reviewed' else 'status--draft' }}">{{ letter.status | capitalize }}</span></td>
+            <td class="status">{% for tag in letter.tags if tag %}<a href="#" class="tag-link" data-tag="{{ tag }}">{{ tag }}</a>{% endfor %}</td>
+            <td>{% if letter.snippet %}<span class="snippet">{{ letter.snippet | highlight }}</span>
+                {% elif letter.transcribed_pages %}<span class="snippet">{{ letter.transcribed_pages | truncate(80) }}</span>
+                {% else %}<span class="none">Not transcribed yet</span>{% endif %}</td>
+            <td>
+                <form action="{{ url_for('delete', letter_id=letter.id) }}" method="post"
+                      data-confirm-question="Delete this letter and its pages? It can't be undone."
+                      data-confirm-verb="delete" data-confirm-working="Deleting">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn--text" type="submit" data-confirm-trigger>Delete</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+{% else %}
+<div class="empty">
+    <p>You haven't added any letters yet.</p>
+    <a class="btn btn--primary" href="{{ url_for('upload') }}">Upload a letter</a>
+</div>
+{% endif %}
 {% endblock %}
