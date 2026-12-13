@@ -8,6 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const note = document.getElementById("phoneLocalhost");
     const status = document.getElementById("phoneStatus");
     let timer = null;
+    let failures = 0;
 
     function stop() {
         clearInterval(timer);
@@ -27,6 +28,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const response = await fetch(statusUrl, { headers: { Accept: "application/json" } });
             if (!response.ok) throw new Error(`Status ${response.status}`);
             const result = await response.json();
+            failures = 0;
             if (result.status === "done") {
                 stop();
                 status.textContent = "Photos received. Opening your letter...";
@@ -35,13 +37,22 @@ document.addEventListener("DOMContentLoaded", () => {
                 expired();
             }
         } catch (error) {
-            // A failed poll is not fatal: try again on the next tick
+            // A failed poll is not fatal: try again on the next tick, and say so if it keeps failing
             console.error(error.message);
+            failures += 1;
+            if (failures >= 5) {
+                stop();
+                qr.innerHTML = "";
+                status.textContent = "Can't check for photos. Make a new code.";
+                button.textContent = "Make a new code";
+                button.disabled = false;
+            }
         }
     }
 
     button.addEventListener("click", async () => {
         stop();
+        failures = 0;
         button.disabled = true;
         status.textContent = "Making a code...";
         panel.hidden = false;

@@ -74,3 +74,10 @@
   position: absolute; width: 6rem; height: 6rem; border: var(--rule-firm) var(--rule-style) var(--text); border-radius: 50%;
   cursor: none; visibility: hidden; pointer-events: none; /* ignores the mouse so the image keeps getting hover events */
 }
+
+/* Upload page */
+.upload-form { max-width: 32rem; }
+.phone-upload { margin-block-start: var(--space-7); max-width: 32rem; }
+.phone-upload > * + * { margin-block-start: var(--space-3); }
+.phone-upload__qr { max-width: 14rem; }
+.phone-upload__qr svg { display: block; width: 100%; height: auto; }

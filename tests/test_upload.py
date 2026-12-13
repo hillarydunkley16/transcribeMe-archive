@@ -1,3 +1,4 @@
+import re
 import io
 import os
 
@@ -57,7 +58,7 @@ def test_no_file_is_rejected(client, app, models):
     response = client.post("/upload", data={"sender": "Ada"}, content_type="multipart/form-data")
 
     assert response.status_code == 400
-    assert b"Please choose a file." in response.data
+    assert b"Choose at least one file" in response.data
     assert letters_and_pages(app, models) == ([], [])
     assert upload_folders(app) == []
 
@@ -164,7 +165,7 @@ def test_other_user_cannot_fetch_any_page_of_a_multi_image_letter(client, app, m
 def test_upload_form_allows_multiple_files(client):
     login(client)
     html = client.get("/upload").data.decode()
-    file_input = html[html.index('name = "file"') - 40: html.index('name = "file"') + 80]
+    file_input = re.search(r'<input[^>]*name="file"[^>]*>', html).group(0)
     assert "multiple" in file_input
 
 

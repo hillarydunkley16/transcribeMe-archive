@@ -237,7 +237,7 @@ def test_phone_with_no_files_gets_a_message(client, phone, models):
     token, _ = start_pairing(client)
     response = phone_post(phone, token, [])
     assert response.status_code == 400
-    assert "Please choose a file." in response.get_data(as_text=True)
+    assert "Choose at least one file" in response.get_data(as_text=True)
     assert phone.get(f"/m/{token}").status_code == 200
 
 

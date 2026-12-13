@@ -1,78 +1,83 @@
-   {% extends "layout.html" %}
+{% extends "owner.html" %}
 
-   {% block title %}
-       UPLOAD
-   {% endblock %}
-   
-   {% block main %}
-   <script src="{{ url_for('static', filename='magnify.js') }}" defer></script>   
-   <h1>UPLOAD PAGE</h1>
-    <form action="/upload" method="post" enctype="multipart/form-data">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type = "file" name = "file" accept=".pdf,.png,.jpg,.jpeg" multiple>
-        <input type = "text" name = "sender" placeholder="Sender">
-        <input type = "text" name = "recipient" placeholder="Recipient">
-        <input type = "date" name = "date" placeholder="Date">
-        <button type = "submit">Upload File</button>
-   </form>
-   <div id="phoneUpload" class="my-3">
-       <button type="button" id="phoneBtn">Upload from phone</button>
-       <div id="phonePanel" hidden>
-           <div id="phoneQr" style="max-width: 220px;"></div>
-           <p>Or open this on your phone: <code id="phoneUrl"></code></p>
-           <p id="phoneLocalhost" hidden><strong>Your phone can't reach "localhost".</strong> Open this site by your computer's own Wi-Fi address (it looks like 192.168.x.x:5000, with the numbers replaced by your computer's; on a Mac, run "ipconfig getifaddr en0" in Terminal), then make a new code.</p>
-           <p id="phoneStatus" role="status"></p>
-       </div>
-   </div>
-   <script src="{{ url_for('static', filename='pair.js') }}" defer></script>
-   {% if success_message %}
-    <p>{{ success_message }}</p>
-    
-   {% endif %}
-   {% if pages%}
-   <form action = "/submit" method = "post">  
+{% block title %}Upload a letter{% endblock %}
+
+{% block main %}
+<script src="{{ url_for('static', filename='owner.js') }}" defer></script>
+<h1>Upload a letter</h1>
+
+{% if error_message %}<p class="msg msg--error" role="alert" id="upload-error">{{ error_message }}</p>{% endif %}
+{% if success_message %}<p class="msg" role="status">{{ success_message }}</p>{% endif %}
+
+<form action="/upload" method="post" enctype="multipart/form-data" class="upload-form" id="upload-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input name = "id" value = {{id}} type = "hidden" />
-    <select name = "status">
-        <option value ="draft">
-            Draft
-        </option>
-        <option value ="reviewed">
-            Reviewed
-        </option>
-    </select>
-    <select class="ui search dropdown" multiple>
-        <option value="apple">Apple</option>
-        <option value="banana">Banana</option>
-      </select>
-    {% for page in pages%}
-    <div class="container">
-        <div class="row ">
-          <div class="col-md-6">
+    <div class="fields">
+        <div class="field"><label class="field__label" for="file">Files</label>
+            <input class="input" id="file" type="file" name="file" accept=".pdf,.png,.jpg,.jpeg" multiple aria-describedby="file-hint">
+            <span class="field__hint" id="file-hint">PDF, PNG or JPG. You can choose several pages.</span></div>
+        <div class="field"><label class="field__label" for="sender">Sender</label>
+            <input class="input" id="sender" type="text" name="sender" value="{{ form.get('sender', '') if form else '' }}"></div>
+        <div class="field"><label class="field__label" for="recipient">Recipient</label>
+            <input class="input" id="recipient" type="text" name="recipient" value="{{ form.get('recipient', '') if form else '' }}"></div>
+        <div class="field"><label class="field__label" for="date">Date</label>
+            <input class="input" id="date" type="date" name="date" value="{{ form.get('date', '') if form else '' }}"></div>
+    </div>
+    <div class="details-actions">
+        <button class="btn btn--primary" type="submit" id="upload-button" data-working="Uploading">Upload</button>
+        <span id="upload-status" class="status" role="status" aria-live="polite"></span>
+    </div>
+    <p class="status" id="upload-wait" hidden>This can take a minute. Keep this page open.</p>
+</form>
+
+<section id="phoneUpload" class="phone-upload" aria-labelledby="phone-heading">
+    <h2 id="phone-heading">Upload from your phone</h2>
+    <button class="btn" type="button" id="phoneBtn">Upload from phone</button>
+    <div id="phonePanel" hidden>
+        <div id="phoneQr" class="phone-upload__qr"></div>
+        <p>Or open this on your phone: <code id="phoneUrl"></code></p>
+        <p id="phoneLocalhost" hidden><strong>Your phone can't reach "localhost".</strong> Open this site by your computer's own Wi-Fi address (it looks like 192.168.x.x:5000, with the numbers replaced by your computer's; on a Mac, run "ipconfig getifaddr en0" in Terminal), then make a new code.</p>
+        <p id="phoneStatus" class="status" role="status" aria-live="polite"></p>
+    </div>
+</section>
+<script src="{{ url_for('static', filename='pair.js') }}" defer></script>
+
+{% if pages %}
+<h2>Check the transcription</h2>
+<form action="/submit" method="post" class="details-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input name="id" value="{{ id }}" type="hidden">
+    <div class="fields">
+        <div class="field"><label class="field__label" for="status">Status</label>
+            <select class="select" id="status" name="status">
+                <option value="draft">Draft</option>
+                <option value="reviewed">Reviewed</option>
+            </select></div>
+        <div class="field field--tags"><label class="field__label" for="tag-input">Tags</label>
+            <div id="tags_container" data-tags="[]"></div></div>
+    </div>
+    {% for page in pages %}
+    <section class="page" aria-labelledby="page-label-{{ page.id }}">
+        <h3 class="page__label" id="page-label-{{ page.id }}">Page {{ loop.index }} of {{ pages | length }}</h3>
+        <div class="page__media">
             {% if page.file_path.lower().endswith('.pdf') %}
-            <iframe class="float-right" src="{{ url_for('view_file', filename=page.file_path) }}" width="100%" height="500px"></iframe>
+            <a class="pdf-link" href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank" rel="noopener">Open page {{ loop.index }} (PDF)</a>
+            <iframe class="pdf-frame" loading="lazy" title="Page {{ loop.index }} (PDF)" src="{{ url_for('view_file', filename=page.file_path) }}"></iframe>
             {% else %}
-            <!-- Images have no built-in zoom, so clicking opens the full-size image in a new tab -->
-            <a href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank">
-                <img class="img-fluid" src="{{ url_for('view_file', filename=page.file_path) }}" id = {{page.id}} alt="Page {{ page.page_number }}">
+            <a href="{{ url_for('view_file', filename=page.file_path) }}" target="_blank" rel="noopener">
+                <img class="page__image" src="{{ url_for('view_file', filename=page.file_path) }}" id="{{ page.id }}" alt="Page {{ loop.index }} of {{ pages | length }}">
             </a>
             {% endif %}
-          </div>
-          <div class="col-md-6">
-            <textarea class="float-right form-control form-control-lg" type = "text" placeholder = "Transcription text here..." name = "{{page.id}}">{{transcription_text}}</textarea>
-          </div>
         </div>
+        <div class="page__text">
+            <label class="sr-only" for="page-{{ page.id }}">Transcription, page {{ loop.index }} of {{ pages | length }}</label>
+            <textarea class="textarea" id="page-{{ page.id }}" placeholder="Not transcribed yet" name="{{ page.id }}">{{ page.transcription or "" }}</textarea>
+        </div>
+    </section>
+    {% endfor %}
+    <div class="details-actions">
+        <button class="btn btn--primary" type="submit">Submit transcriptions</button>
     </div>
-    {% endfor %}    
-    <button type = "submit">Submit transcriptions</button>
-    </form>
-   {% endif %}
-   {% if error_message %}
-    <p>{{ error_message }}</p>
-   {% endif %}
-   <script>
-    // allowAdditions lets users type and submit new choices
-    $('.ui.dropdown').dropdown({ allowAdditions: true });
-    </script>
-   {% endblock %}
-   
+</form>
+<script src="{{ url_for('static', filename='tags.js') }}" defer></script>
+{% endif %}
+{% endblock %}

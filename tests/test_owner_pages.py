@@ -92,12 +92,11 @@ def test_logout_with_a_post_clears_the_session(client):
     assert client.get("/").status_code == 302  # back to login
 
 
-def test_pages_not_yet_moved_still_have_a_working_logout_button(client):
-    # layout.html (old) stays until the last task, so its Log Out must be a POST too
-    login(client)
-    html = client.get("/upload").get_data(as_text=True)
-    assert re.search(r'<form action="/logout" method="post">', html)
-    assert 'href="/logout"' not in html
+def test_no_page_extends_the_old_layout_any_more():
+    # layout.html (old) is only left for T8 to delete
+    import glob
+    users = [f for f in glob.glob("templates/*.html") if 'extends "layout.html"' in open(f).read()]
+    assert users == []
 
 
 # ---- T2: apology page and Go back --------------------------------------------------------
@@ -468,3 +467,69 @@ def test_owner_pages_carry_the_token_that_autosave_and_draft_read(client, models
     login(client)
     html = details(client, make_search_letter(models, "alice", "text"))
     assert re.search(r'<meta name="csrf-token" content="[^"]+">', html)
+
+
+# ---------- Upload (T6) ----------
+
+def upload_html(client, **form):
+    data = {"sender": "", "recipient": "", "date": ""}
+    data.update(form)
+    return client.post("/upload", data=data, content_type="multipart/form-data")
+
+
+def test_upload_page_is_on_the_owner_layout_with_labelled_fields(client):
+    login(client)
+    html = client.get("/upload").get_data(as_text=True)
+    assert "css/owner.css" in html and "bootstrap" not in html.lower()
+    assert "<h1>Upload a letter</h1>" in html
+    for name in ("file", "sender", "recipient", "date"):
+        assert re.search(r'<label[^>]*for="%s"' % name, html), name
+        assert re.search(r'<input[^>]*id="%s"[^>]*name="%s"|<input[^>]*name="%s"[^>]*id="%s"' % (name, name, name, name), html), name
+    assert "multiple" in html and "accept=\".pdf,.png,.jpg,.jpeg\"" in html
+
+
+def test_upload_button_and_keep_open_line_are_wired_for_the_working_state(client):
+    login(client)
+    html = client.get("/upload").get_data(as_text=True)
+    assert 'data-working="Uploading"' in html
+    assert "This can take a minute. Keep this page open." in html
+    assert 'id="upload-status"' in html and 'role="status"' in html
+
+
+def test_no_file_says_choose_at_least_one_file_and_keeps_the_fields(client):
+    login(client)
+    response = upload_html(client, sender="Ada", recipient="Bo", date="1944-05-01")
+    html = response.get_data(as_text=True)
+    assert "Choose at least one file" in html
+    assert 'role="alert"' in html
+    assert 'value="Ada"' in html and 'value="Bo"' in html and 'value="1944-05-01"' in html
+
+
+def test_upload_error_keeps_entered_values_and_escapes_them(client):
+    login(client)
+    html = upload_html(client, sender='"><b>x</b>').get_data(as_text=True)
+    assert "<b>x</b>" not in html and "&lt;b&gt;x&lt;/b&gt;" in html
+
+
+def test_review_form_has_no_demo_tags_and_uses_the_tag_entry(client):
+    from test_upload import PNG_BYTES
+    import io
+    login(client)
+    response = client.post("/upload", data={"sender": "", "recipient": "", "date": "",
+                           "file": (io.BytesIO(PNG_BYTES), "p1.png")}, content_type="multipart/form-data")
+    html = response.get_data(as_text=True)
+    assert "Apple" not in html and "Banana" not in html and "ui dropdown" not in html
+    assert 'id="tags_container"' in html and "tags.js" in html
+    assert re.search(r'<label[^>]*for="status"', html)
+    assert "File uploaded successfully" in html
+    assert 'name="csrf_token"' in html and 'action="/submit"' in html
+
+
+def test_phone_panel_has_the_journey_states_and_no_inline_style(client):
+    login(client)
+    html = client.get("/upload").get_data(as_text=True)
+    assert "Upload from phone" in html and 'id="phonePanel"' in html
+    assert "style=" not in html
+    js = open("static/pair.js").read()
+    assert "Can't check for photos. Make a new code." in js
+    assert "Waiting for photos" in js

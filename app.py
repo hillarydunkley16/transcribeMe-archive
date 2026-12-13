@@ -209,7 +209,7 @@ def upload():
                 session["user_id"], request.files.getlist("file"),
                 request.form.get("sender"), request.form.get("recipient"), request.form.get("date"))
         except UploadRejected as rejected:
-            return render_template("upload.html", error_message=rejected.message), rejected.status
+            return render_template("upload.html", error_message=rejected.message, form=request.form), rejected.status
         return render_template("upload.html", success_message = "File uploaded successfully", pages = pages, id = letter_object.id )
 
 @app.route("/pair", methods=["POST"])
@@ -293,7 +293,7 @@ def create_letter_from_uploads(owner_id, uploads, sender, recipient, date, image
 
     # Validate before anything is written to disk or the database
     if not uploads:
-        raise UploadRejected("Please choose a file.")
+        raise UploadRejected("Choose at least one file")
     files = []  # (sanitized name, extension, file)
     for f in uploads:
         name = secure_filename(f.filename)
