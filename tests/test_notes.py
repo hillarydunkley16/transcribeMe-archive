@@ -844,3 +844,64 @@ def test_the_shared_page_loads_notes_js_and_has_a_live_status_line(client, model
 def test_a_hidden_name_field_really_hides_even_though_fields_are_grids():
     css = open(os.path.join(ROOT, "static", "css", "components.css")).read()
     assert re.search(r"\.notes\s+\[hidden\]\s*\{\s*display:\s*none", css)
+
+
+# ---------- T5: the whole journey, relative and owner ----------
+
+def test_whole_journey_relative_posts_owner_sees_and_removes_link_off_echo_cascade(csrf_client, app, models, sharing, notes):
+    owner = csrf_client
+    relative = app.test_client()                      # a private window: no cookies, no login
+    sign_in_with_csrf(owner)
+    lid = made(models, pages=["Dear [Martha?],", "Love, Ada"], sender="Ada", recipient="Martha")
+
+    # The owner makes a link
+    page = owner.get(f"/share/{lid}").get_data(as_text=True)
+    owner.post(f"/share/{lid}/create", data={"csrf_token": csrf_in(page)})
+    url = re.search(r'id="share-link"[^>]*value="([^"]+)"', owner.get(f"/share/{lid}").get_data(as_text=True)).group(1)
+    path = "/" + url.split("/", 3)[3]
+    token = path.rsplit("/", 1)[1]
+
+    # A relative reads it and adds a note, with no account and no token
+    shown = relative.get(path)
+    assert shown.status_code == 200 and "No notes yet. If you know something" in shown.get_data(as_text=True)
+    added = relative.post(path + "/notes", data={"name": "Aunt Martha", "text": "That's Joe on the left."})
+    assert added.status_code == 303 and added.headers.getlist("Set-Cookie") == []
+    again = relative.get(added.headers["Location"].split("#")[0]).get_data(as_text=True)
+    assert "Note added." in notes_section(again) and "That&#39;s Joe on the left." in notes_section(again)
+    assert "Aunt Martha, " in notes_section(again)
+
+    # The owner sees it on details and posts under their own name
+    details = owner.get(f"/details?id={lid}").get_data(as_text=True)
+    assert "Aunt Martha, " in notes_section(details) and "Posting as alice." in notes_section(details)
+    owner.post(f"/details/{lid}/notes", data={"text": "Thank you, Martha.", "csrf_token": csrf_in(notes_section(details))})
+    details = owner.get(f"/details?id={lid}").get_data(as_text=True)
+    assert "Thank you, Martha." in notes_section(details)
+    # ...and the relative sees the owner's note too
+    both = relative.get(path).get_data(as_text=True)
+    assert "Thank you, Martha." in notes_section(both) and "alice, " in notes_section(both)
+
+    # The owner removes the relative's note; it disappears for everyone with the link
+    form = re.search(r'<form[^>]*action="/notes/(\d+)/delete".*?</form>', notes_section(details), re.S)
+    owner.post(f"/notes/{form.group(1)}/delete", data={"csrf_token": csrf_in(form.group(0))})
+    after = relative.get(path).get_data(as_text=True)
+    assert "That&#39;s Joe on the left." not in notes_section(after) and "Thank you, Martha." in notes_section(after)
+
+    # Turning the link off: the relative gets the bad-link page and their typed text back, nothing is saved, notes stay
+    page = owner.get(f"/share/{lid}").get_data(as_text=True)
+    owner.post(f"/share/{lid}/off", data={"csrf_token": csrf_in(page)})
+    gone = relative.post(path + "/notes", data={"name": "Cousin Ben", "text": "Is anyone still reading this?"})
+    body = gone.get_data(as_text=True)
+    assert gone.status_code == 404 and BAD_TEXT in body
+    assert "Name: Cousin Ben" in body and "Note: Is anyone still reading this?" in body
+    assert relative.get(path).status_code == 404
+    still = owner.get(f"/details?id={lid}").get_data(as_text=True)
+    assert "Thank you, Martha." in notes_section(still) and "Cousin Ben" not in still
+    with models.app.app_context():
+        assert models.Note.query.count() == 1
+
+    # Deleting the letter deletes its notes
+    index = owner.get("/").get_data(as_text=True)
+    delete_form = re.search(r'<form[^>]*action="/delete/%d".*?</form>' % lid, index, re.S).group(0)
+    assert owner.post(f"/delete/{lid}", data={"csrf_token": csrf_in(delete_form)}).status_code == 302
+    with models.app.app_context():
+        assert models.Note.query.count() == 0

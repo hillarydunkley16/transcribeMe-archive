@@ -124,6 +124,17 @@ The owner can make one private link per letter and send it to family. Anyone wit
 - **What relatives see:** the heading, a line saying whether the words are checked, each page's scan beside its transcription, and unsure words underlined. They can't change anything. Shared pages are never indexed by search engines, send no referrer and are never cached.
 - **Deploying:** the `share_links` table is made by `python scripts/init_db.py`, like the others.
 
+#### Notes on a letter
+
+Anyone with a share link can add a note under a name they type, with no account. The owner sees every note on the letter's details page, posts under their own username, and can remove any note. There is no editing.
+
+- **Names are not checked.** A relative can type any name, including the owner's. Both screens say so. The name is remembered in the relative's own browser (`localStorage`) and nowhere else: the server sets no cookie for a relative.
+- **Limits:** a note is 1 to 1,000 characters and a name 1 to 80, counted in characters. A letter holds 200 notes. A visitor can add 5 notes a minute (`NOTE_MINUTE_LIMIT`) and a link takes 20 an hour (`NOTE_HOUR_LIMIT`).
+- **The public post skips CSRF on purpose.** A relative has no session, so there is nothing for another site to ride on. The signed link is the credential, and the post is rate-limited.
+- **A bad or turned-off link at post time** shows the usual bad-link page, plus what the person typed in a copyable block so they don't lose it. That text is not stored.
+- **Notes outlive the link.** Turning a link off keeps its notes. Deleting the letter deletes them.
+- **Deploying:** the `notes` table is made by `python scripts/init_db.py`, like the others. Run it from the code you are deploying, since it only creates tables for models it knows about.
+
 ### v2.0: Claude drafts
 
 - [x] "Generate draft" button for each page

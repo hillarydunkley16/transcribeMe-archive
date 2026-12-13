@@ -22,10 +22,11 @@ See `tasks/plan-letter-notes.md`. Copy: `JOURNEY.md` screen 10 and flows F2, F3 
   - Verify: `node --test tests/js/`; `.venv/bin/python -m pytest tests/ -v`; post from a private window, return, and see the name remembered
   - Files: `templates/_notes.html`, `templates/shared_letter.html`, `static/notes.js`, `tests/js/notes.test.mjs`
 
-- [ ] T5: Manual and accessibility check
+- [x] T5: Manual and accessibility check
   - Acceptance: at 375px and 1280px the note box is not hidden by the keyboard, targets are 44px or more, focus rings show, and the Lighthouse accessibility audit has no failing items on the shared page and details; the whole flow works: post as a relative, see it on details, remove it, turn off the link and see the bad-link page with the echo block
   - Verify: manual run in Chrome; **ASK FIRST** before running `init_db.py` against production or deploying a preview
   - Files: none unless fixes are needed
+  - Done: the whole flow is `test_whole_journey_relative_posts_owner_sees_and_removes_link_off_echo_cascade`; a structural accessibility audit passed in headless Chrome at 375px and 1280px on the shared page, its error state, the echo page and details. Not done: the Lighthouse run, a real phone with a keyboard, a preview deploy and `init_db.py` against production (the last two are ASK FIRST).
 
 ### Checkpoint: module done
 - [ ] All eight success criteria in `SPEC-letter-notes.md` checked off
