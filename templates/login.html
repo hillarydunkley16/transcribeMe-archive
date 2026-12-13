@@ -1,18 +1,20 @@
-{% extends "layout.html" %}
+{% extends "owner.html" %}
 
-{% block title %}
-    Log In
-{% endblock %}
+{% block title %}Log In{% endblock %}
 
 {% block main %}
+    <h1>Log In</h1>
     <form action="/login" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="mb-3">
-            <input autocomplete="off" autofocus class="form-control mx-auto w-auto" name="username" placeholder="Username" type="text">
+        <div class="field">
+            <label class="field__label" for="username">Username</label>
+            <input class="input" id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
         </div>
-        <div class="mb-3">
-            <input class="form-control mx-auto w-auto" name="password" placeholder="Password" type="password">
+        <div class="field">
+            <label class="field__label" for="password">Password</label>
+            <input class="input" id="password" name="password" type="password" autocomplete="current-password">
         </div>
-        <button class="btn btn-primary" type="submit">Log In</button>
+        <button class="btn btn--primary" type="submit">Log In</button>
     </form>
+    <p>New here? <a href="/register">Register</a></p>
 {% endblock %}

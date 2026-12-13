@@ -168,3 +168,53 @@ def test_a_failed_login_shows_the_apology_with_a_working_go_back(client):
     assert response.status_code == 400
     assert "must provide username" in html
     assert 'href="/login"' in html
+
+
+# ---- T3: login and register ------------------------------------------------------------------
+
+def field(html, name):
+    """The <input> for this field name, and whether a visible <label for=...> points at it."""
+    tag = re.search(r'<input[^>]*name="%s"[^>]*>' % name, html).group(0)
+    field_id = re.search(r'id="([^"]+)"', tag).group(1)
+    label = re.search(r'<label[^>]*for="%s"[^>]*>([^<]+)</label>' % re.escape(field_id), html)
+    return tag, label.group(1).strip() if label else None
+
+
+@pytest.mark.parametrize("path", ["/login", "/register"])
+def test_auth_pages_are_on_the_owner_layout(client, path):
+    html = client.get(path).get_data(as_text=True)
+    assert "css/tokens.css" in html and "bootstrap" not in html.lower()
+    assert "<h1>" in html
+    assert 'name="csrf_token"' in html
+
+
+def test_login_has_visible_labels_and_autocomplete_hints(client):
+    html = client.get("/login").get_data(as_text=True)
+    tag, label = field(html, "username")
+    assert label == "Username" and 'autocomplete="username"' in tag
+    tag, label = field(html, "password")
+    assert label == "Password" and 'autocomplete="current-password"' in tag and 'type="password"' in tag
+
+
+def test_register_has_visible_labels_and_autocomplete_hints(client):
+    html = client.get("/register").get_data(as_text=True)
+    tag, label = field(html, "username")
+    assert label == "Username" and 'autocomplete="username"' in tag
+    tag, label = field(html, "password")
+    assert label == "Password" and 'autocomplete="new-password"' in tag
+    tag, label = field(html, "confirmation")
+    assert label == "Confirm password" and 'autocomplete="new-password"' in tag
+
+
+def test_login_links_to_register_and_register_links_to_login(client):
+    assert re.search(r'New here\? <a href="/register">Register</a>', client.get("/login").get_data(as_text=True))
+    assert re.search(r'Already registered\? <a href="/login">Log in</a>', client.get("/register").get_data(as_text=True))
+
+
+def test_auth_field_names_and_actions_are_unchanged(client):
+    login_html = client.get("/login").get_data(as_text=True)
+    assert 'action="/login"' in login_html and 'method="post"' in login_html
+    register_html = client.get("/register").get_data(as_text=True)
+    assert 'action="/register"' in register_html
+    for name in ("username", "password", "confirmation"):
+        assert f'name="{name}"' in register_html
