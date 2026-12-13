@@ -148,13 +148,14 @@ def test_scripts_send_the_token_header(script):
     assert 'meta[name="csrf-token"]' in source
 
 
-def test_every_fetch_in_a_script_sends_the_token_header():
-    # One header somewhere in a file is not enough: autosave.js makes two calls (text and status)
+def test_every_post_in_a_script_sends_the_token_header():
+    # One header somewhere in a file is not enough: autosave.js makes two POSTs (text and status).
+    # Only POSTs need a token, so pair.js's GET that polls for the phone is not counted.
     for script in ("autosave.js", "draft.js", "pair.js", "upload.js"):
         source = (STATIC / script).read_text()
-        calls = len(re.findall(r"\bfetch\(", source))
+        calls = len(re.findall(r"method:\s*['\"]POST['\"]", source))
         headers = len(re.findall(r"X-CSRFToken", source))
-        assert headers >= calls, f"{script}: {calls} fetch calls but {headers} token headers"
+        assert headers >= calls, f"{script}: {calls} POST calls but {headers} token headers"
 
 
 def test_phone_upload_needs_no_token(csrf_client):
