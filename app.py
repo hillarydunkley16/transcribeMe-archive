@@ -6,6 +6,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime, timedelta
 from sqlalchemy.exc import SQLAlchemyError
 from pypdf import PdfReader, PdfWriter
+import hashlib
 import io
 import mimetypes
 import re
@@ -58,6 +59,8 @@ import flags  # noqa: E402
 import search  # noqa: E402
 import drafting  # noqa: E402
 import pairing  # noqa: E402
+import ratelimit  # noqa: E402
+import sharing  # noqa: E402
 
 LINK_EXPIRED = "This link has expired. Generate a new code on your computer."
 
@@ -107,6 +110,9 @@ def too_many_requests(retry_after=60):
     return response
 
 
+# Shared pages: how many bad-link requests one visitor may make a minute before they get a 429
+app.config["BAD_LINK_LIMIT"] = int(os.environ.get("BAD_LINK_LIMIT", "30"))
+
 app.add_template_filter(search.highlight_markup, "highlight")
 app.add_template_filter(flags.render, "flagged")
 
@@ -124,6 +130,49 @@ def login_required(f):
         return f(*args, **kwargs)
 
     return decorated_function
+
+def shared_response(body, status=200):
+    """Every page a relative sees. They are never indexed, never send a referrer, and are never cached, so
+    turning a link off takes effect at once."""
+    response = make_response(body, status)
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def visitor_key():
+    """Who is asking, for the rate limit. A hash, so the table never holds anyone's address as written."""
+    address = request.remote_addr or "unknown"
+    return hashlib.sha256(address.encode()).hexdigest()[:16]
+
+
+def bad_link_response():
+    """The one answer for every bad token (unknown, turned off, replaced, malformed): same page, same 404, same
+    headers. A visitor who keeps asking gets a 429 instead."""
+    if not ratelimit.allow("bad-link", visitor_key(), app.config["BAD_LINK_LIMIT"], 60):
+        response = shared_response(render_template("bad_link_limited.html"), 429)
+        response.headers["Retry-After"] = "60"
+        return response
+    return shared_response(render_template("bad_link.html"), 404)
+
+
+@app.errorhandler(404)
+def not_found(error):
+    """Anything missing under /s/ (a token with a slash in it, a page that is not there) is a bad link, so it
+    looks exactly like every other bad link. Elsewhere Flask's usual 404 page is kept."""
+    if request.path.startswith("/s/"):
+        return bad_link_response()
+    return error
+
+
+@app.route("/s/<token>")
+def shared_letter(token):
+    letter = sharing.find_letter_by_token(token)
+    if letter is None:
+        return bad_link_response()
+    return shared_response(sharing.heading_for(letter))   # a plain placeholder; the real page comes next
+
 
 @app.route("/healthz")
 def healthz():

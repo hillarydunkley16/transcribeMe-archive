@@ -1,4 +1,6 @@
 """Share links (SPEC-share-links.md): the signed token, the table and the display helpers."""
+import re
+
 import pytest
 
 from conftest import login
@@ -222,3 +224,107 @@ def test_status_line_wording(client, models, sharing):
         assert sharing.status_for(letter_obj(models, reviewed)) == "Checked by the owner"
         for lid in (blank, spaces, nopages):
             assert sharing.status_for(letter_obj(models, lid)) == "Not transcribed yet"
+
+
+# ---------- T2: the bad-link page, shared headers and the limit ----------
+
+BAD_TEXT = "It may have been typed wrong, or it may have been turned off. Ask the person who sent it to you for a new link."
+STABLE_HEADERS = ("Content-Type", "Content-Length", "X-Robots-Tag", "Referrer-Policy", "Cache-Control")
+
+
+def get_as(client, path, visitor="10.0.0.1"):
+    return client.get(path, environ_overrides={"REMOTE_ADDR": visitor})
+
+
+def shape(response):
+    """Everything about a response that could tell two bad links apart (the Date header changes by itself)."""
+    return (response.status_code, response.get_data(), {h: response.headers.get(h) for h in STABLE_HEADERS},
+            sorted(name for name in response.headers.keys() if name not in STABLE_HEADERS and name != "Date"),
+            response.headers.getlist("Set-Cookie"))
+
+
+def test_every_kind_of_bad_link_gets_the_same_404_byte_for_byte(client, models, sharing):
+    login(client)
+    lid = made(models, filename="a.png")
+    with models.app.app_context():
+        letter = letter_obj(models, lid)
+        replaced = sharing.create_link(letter)
+        live = sharing.create_link(letter)
+        sharing.turn_off(letter)
+        off = live
+        other = sharing.make_token(lid, 99)
+        unknown = sharing.make_token(424242, 1)
+    cases = {
+        "unknown": unknown, "off": off, "replaced": replaced, "other generation": other,
+        "malformed": "not-a-token", "very long": "x" * 5000, "odd": "%20%00..%2f", "empty-ish": "-",
+        "with slashes": "a/b/c", "page route of a bad token": "nope/page/1",
+    }
+    shapes = {name: shape(get_as(client, f"/s/{token}", visitor=f"v{i}")) for i, (name, token) in enumerate(cases.items())}
+    first = next(iter(shapes.values()))
+    for name, got in shapes.items():
+        assert got == first, name
+    status, body, headers, _, cookies = first
+    assert status == 404 and cookies == []
+    assert BAD_TEXT.encode() in body and b"This link isn" in body
+
+
+def test_bad_link_page_has_the_screen_12_text_and_nothing_that_identifies_a_letter(client):
+    token = "1-1-" + "A" * 43
+    html = get_as(client, f"/s/{token}").get_data(as_text=True)
+    assert "<title>Link not working</title>" in html
+    assert "<h1>This link isn&#39;t working</h1>" in html or "<h1>This link isn't working</h1>" in html
+    assert BAD_TEXT in html
+    assert token not in html and "/s/" not in html
+    assert re.findall(r'href="([^"]*)"', html).count("#main") == 1 and html.count("href=") == 3   # skip link and the two stylesheets
+    assert "login" not in html.lower() and "Log In" not in html
+
+
+def test_bad_link_page_is_not_the_owner_page(client):
+    html = get_as(client, "/s/nope").get_data(as_text=True)
+    assert "css/tokens.css" in html and "bootstrap" not in html.lower()
+    assert "Upload" not in html and "Register" not in html and 'name="csrf-token"' not in html
+
+
+def test_shared_responses_are_noindex_no_referrer_and_no_store(client, models, sharing):
+    login(client)
+    lid = made(models, filename="a.png")
+    with models.app.app_context():
+        token = sharing.create_link(letter_obj(models, lid))
+    for path in (f"/s/{token}", "/s/not-a-token"):
+        response = get_as(client, path)
+        assert response.headers["X-Robots-Tag"] == "noindex, nofollow", path
+        assert response.headers["Referrer-Policy"] == "no-referrer", path
+        assert response.headers["Cache-Control"] == "no-store", path
+        assert 'name="robots" content="noindex"' in response.get_data(as_text=True) or response.status_code == 200
+
+
+def test_the_limit_on_bad_links_is_per_visitor(client, models):
+    models.app.config["BAD_LINK_LIMIT"] = 30
+    for i in range(30):
+        assert get_as(client, f"/s/bad{i}", visitor="203.0.113.5").status_code == 404, i
+    blocked = get_as(client, "/s/bad31", visitor="203.0.113.5")
+    assert blocked.status_code == 429
+    assert blocked.headers["Retry-After"] == "60"
+    assert blocked.headers["Cache-Control"] == "no-store" and blocked.headers["Referrer-Policy"] == "no-referrer"
+    assert "Log In" not in blocked.get_data(as_text=True) and "Register" not in blocked.get_data(as_text=True)
+    assert get_as(client, "/s/bad", visitor="203.0.113.6").status_code == 404   # someone else is not affected
+
+
+def test_good_links_do_not_count_toward_the_limit(client, models, sharing):
+    login(client)
+    lid = made(models, filename="a.png")
+    with models.app.app_context():
+        token = sharing.create_link(letter_obj(models, lid))
+    models.app.config["BAD_LINK_LIMIT"] = 2
+    try:
+        for _ in range(10):
+            assert get_as(client, f"/s/{token}", visitor="198.51.100.9").status_code == 200
+    finally:
+        models.app.config["BAD_LINK_LIMIT"] = 30
+
+
+def test_visitor_addresses_are_not_stored_as_written(client, models):
+    get_as(client, "/s/nope", visitor="203.0.113.77")
+    with models.app.app_context():
+        keys = [hit.key for hit in models.RateHit.query.filter_by(bucket="bad-link")]
+    assert keys and all("203.0.113.77" not in key for key in keys)
