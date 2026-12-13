@@ -140,7 +140,7 @@ pytest, in `tests/`, as today.
 
 ## Research (checked 2026-12-11)
 
-- **Vercel function duration:** Hobby defaults to 300 s and tops out at 300 s, including Python, set with `maxDuration` under `functions` in `vercel.json`. A draft call has a 60 s timeout with 2 retries in `drafting.py` (worst case about 3 minutes), and the eval measured 2-9 s per page. That fits. Set `maxDuration` to 120 and keep the existing timeout.
+- **Vercel function duration:** Hobby defaults to 300 s and tops out at 300 s, including Python, set with `maxDuration` under `functions` in `vercel.json`. A draft call had a 60 s timeout with 2 retries in `drafting.py` (worst case about 3 minutes), which would outlast the limit, so T12 lowered it to 50 s with 1 retry (worst case 100 s). The eval measured 2-9 s per page. `maxDuration` is 120.
 - **Neon Free:** 1 GB storage per project, 100 compute-hours a month, no overage billing. Writes fail past 1 GB instead of charging. Text-only data for a handful of letters is far below that.
 - **Vercel Blob Hobby:** 1 GB storage, 10 GB transfer, 10,000 simple and 2,000 advanced operations a month. Going over blocks access for up to 30 days rather than billing. The 5 eval pages are about 15 MB, so you have room for a few hundred pages like them. Each upload and view costs operations, so don't open the app on a script loop.
 - **Blob (checked in T1):** private stores are generally available on all plans. Client-upload tokens come only from the JavaScript SDK, hence the TypeScript token function. Details in `tasks/plan-deployment.md`.
@@ -155,3 +155,23 @@ Sources: Vercel [duration docs](https://vercel.com/docs/functions/configuring-fu
 ## Open Questions
 
 None. Approved by the user, pending implementation checks noted under Research (private Blob stores and client-side upload tokens on Hobby).
+
+## Results (2026-12-13, production at letter-archive-six.vercel.app)
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | HTTPS and `/healthz` 200 | Pass. `/healthz` returns `{"status":"ok"}` on production. |
+| 2 | Register, log in, session survives | Pass. `demo` and `check2` registered and logged in. |
+| 3 | 10 MB multi-page PDF, owner-only pages | Pass on the preview (direct upload of a 6 MB file, T10). `check2` uploaded a file on production and sees only their own letters. A 10 MB PDF on production was not separately timed. |
+| 4 | QR link is https, phone upload appears on the laptop | Pass on the preview (T11). Reported working on production. |
+| 5 | Claude draft inside the time limit, saved | Pass. 1.5 s on the preview, and Generate draft works on production. Worst case is 100 s against the 120 s limit. |
+| 6 | Ranked, highlighted, per-user search | Pass. Covered by tests, and reported working on production. |
+| 7 | Data unchanged after a redeploy | See below. |
+| 8 | Full suite on Postgres | See below. |
+| 9 | No secrets in git history or output | Pass. The only matches are fake `...-test-...` fixtures. No env file was ever committed. |
+
+Seed: one letter of five pages, no transcriptions, for the `demo` user, put in by `scripts/import_eval_pages.py`.
+
+Isolation: `check2` saw an empty list and never saw `demo`'s letter.
+
+Known limits, restated: there is no CSRF protection on the forms (recommend adding it before real users rely on the app), and the layout loads Bootstrap from a CDN that some browsers block (Brave Shields did here).

@@ -178,9 +178,44 @@ Tags use one table with a one-to-many link: each row belongs to a single letter,
 
 ## Deploying to Vercel
 
-The app runs on Vercel as one Python function (`vercel.json` sets a 120 s limit for slow drafts). Sessions are signed cookies, so no server keeps state.
+The app runs on Vercel as one Python function (`vercel.json` sets a 120 s limit for slow drafts), plus one small TypeScript function, `api/blob-token.ts`, that hands the browser a short-lived upload token. Sessions are signed cookies, so no server keeps state. Data lives in Neon Postgres, scans in a private Vercel Blob store.
+
+### Environment variables
+
+Set these for every environment you deploy (`npx vercel@latest env add NAME production`, or `preview`). Never reuse a `SECRET_KEY` between environments.
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | Neon connection string for that environment, pooled (`-pooler` in the host). It must start with `postgresql://`. |
+| `SECRET_KEY` | A long random string that signs the login cookie. |
+| `ANTHROPIC_API_KEY` | Your Claude API key. |
+| `STORAGE_BACKEND` | `blob`. Leave it unset locally to keep scans on disk. |
+| `BLOB_READ_WRITE_TOKEN` | The token for the Blob store. Connecting the store to the project in the Vercel dashboard is not enough: copy the token, for example from a Preview variable, and add it for each environment. |
+
+### Steps
 
 1. `npx vercel@latest login`, then `npx vercel@latest link` once.
-2. Set `DATABASE_URL`, `SECRET_KEY` and `ANTHROPIC_API_KEY` for each environment (`npx vercel@latest env add NAME preview`). Use a different `SECRET_KEY` for each environment.
-3. Create or update the tables: `DATABASE_URL=<that environment's database> python scripts/init_db.py`.
-4. `npx vercel@latest deploy` makes a preview (the project's very first deploy goes to production). Check `/healthz`.
+2. Set the variables above.
+3. Create or update the tables, against that environment's database: `DATABASE_URL=<that database> python scripts/init_db.py`.
+4. `npx vercel@latest deploy` makes a preview (the project's very first deploy goes to production). Check `/healthz`. `npx vercel@latest deploy --prod` publishes to production.
+5. Optional, once: put the five sample pages from `eval/pages` into a demo account, with no transcriptions:
+   `DATABASE_URL=<that database> STORAGE_BACKEND=blob BLOB_READ_WRITE_TOKEN=<token> IMPORT_PASSWORD=<password> python scripts/import_eval_pages.py --username demo`
+   Add `--dry-run` first to see the plan. It is safe to run twice.
+
+Set secrets in your own terminal, not in files you commit. Read them into the shell with `read -rs NAME` so they stay out of your history.
+
+### Local development
+
+Use a Neon dev branch or a local Postgres for `DATABASE_URL`, and a separate database whose name contains `test` for `TEST_DATABASE_URL`. Scans go to `uploads/` on disk. `python app.py` or `flask run` as usual.
+
+### Free-tier limits
+
+- Vercel Hobby: functions run at most 300 s (this app asks for 120 s). Uploads go straight from the browser to Blob, so the 4.5 MB request limit does not apply to scans.
+- Neon Free: 1 GB per project. Writes fail past that instead of charging.
+- Vercel Blob Hobby: 1 GB stored, 10 GB transfer, 10,000 simple and 2,000 advanced operations a month. Going over blocks access instead of charging.
+
+### Known limits
+
+- There is no CSRF protection on the forms. Fine for a demo, worth adding before real users rely on it.
+- The page layout loads Bootstrap from the jsDelivr CDN. A browser or network that blocks it shows the pages unstyled.
+- The Claude call has a 50 s timeout and one retry, so the worst case (100 s) fits the 120 s limit.
