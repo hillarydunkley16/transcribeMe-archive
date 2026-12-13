@@ -12,8 +12,7 @@
 
 <p><a href="{{ url_for('index') }}">All letters</a></p>
 <h1>{{ letter.filename }}</h1>
-{# share-links puts "Shared" or "Not shared" here #}
-<p class="status"><span id="shared-marker"></span></p>
+<p class="status"><span id="shared-marker">{{ "Shared" if letter.share and letter.share.active else "Not shared" }}</span> <a href="{{ url_for('share_controls', letter_id=letter.id) }}">Share link</a></p>
 {% if error_message %}<p class="msg msg--error" role="alert">{{ error_message }}</p>{% endif %}
 {% if just_uploaded %}<p class="msg" role="status">Letter uploaded. <a href="{{ url_for('upload') }}">Upload another letter</a></p>{% endif %}
 

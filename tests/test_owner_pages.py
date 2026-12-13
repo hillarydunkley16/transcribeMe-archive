@@ -454,7 +454,7 @@ def test_no_pages_state_links_to_upload(client, models):
 def test_hooks_for_later_modules_exist_as_empty_containers(client, models):
     login(client)
     html = details(client, make_search_letter(models, "alice", "text"))
-    for hook in ("shared-marker", "uncertain-count", "orientation-actions", "notes"):
+    for hook in ("uncertain-count", "orientation-actions", "notes"):   # shared-marker is filled by share-links now
         assert re.search(r'id="%s"[^>]*></(span|div)>' % hook, html), hook
 
 

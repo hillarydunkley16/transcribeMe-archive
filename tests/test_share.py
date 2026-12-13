@@ -783,3 +783,73 @@ def test_the_share_page_loads_its_script_and_has_no_outside_requests(client, mod
 def test_format_timestamp(sharing, stamp, expected):
     assert sharing.format_timestamp(stamp) == expected
     assert sharing.format_timestamp(None) == ""
+
+
+# ---------- T5: the Shared marker, the Share link and the delete copy ----------
+
+def index_row(client, filename):
+    html = client.get("/").get_data(as_text=True)
+    rows = re.findall(r'<tr class="data".*?</tr>', html, flags=re.S)
+    return next(row for row in rows if f'data-filename="{filename}"' in row)
+
+
+def test_index_marks_only_letters_with_a_live_link(client, models, sharing):
+    login(client)
+    shared = made(models, transcription="x", filename="shared.png")
+    off = made(models, transcription="x", filename="off.png")
+    never = made(models, transcription="x", filename="never.png")
+    shared_link(models, sharing, shared)
+    shared_link(models, sharing, off)
+    with models.app.app_context():
+        sharing.turn_off(letter_obj(models, off))
+    assert ">Shared<" in index_row(client, "shared.png")
+    assert "Shared" not in index_row(client, "off.png")
+    assert "Shared" not in index_row(client, "never.png")
+
+
+def test_index_does_not_mark_a_letter_shared_because_of_someone_elses_link(client, models, sharing):
+    login(client, "alice")
+    mine = made(models, transcription="x", filename="mine.png")
+    client.post("/logout")
+    login(client, "bob")
+    theirs = made(models, owner="bob", transcription="x", filename="theirs.png")
+    shared_link(models, sharing, theirs)
+    client.post("/logout")
+    login(client, "alice")
+    assert "Shared" not in index_row(client, "mine.png")
+
+
+def test_delete_confirm_mentions_the_link_only_for_a_shared_letter(client, models, sharing):
+    login(client)
+    shared = made(models, transcription="x", filename="shared.png")
+    plain = made(models, transcription="x", filename="plain.png")
+    shared_link(models, sharing, shared)
+    assert "Its link will stop working." in index_row(client, "shared.png")
+    assert "Its link will stop working." not in index_row(client, "plain.png")
+    assert "Delete this letter and its pages?" in index_row(client, "shared.png")
+
+
+def test_details_says_shared_or_not_shared_and_links_to_the_share_page(client, models, sharing):
+    login(client)
+    lid = made(models, transcription="x")
+    html = client.get(f"/details?id={lid}").get_data(as_text=True)
+    assert re.search(r'<span id="shared-marker">Not shared</span>', html)
+    assert f'<a href="/share/{lid}">Share link</a>' in html
+    shared_link(models, sharing, lid)
+    html = client.get(f"/details?id={lid}").get_data(as_text=True)
+    assert re.search(r'<span id="shared-marker">Shared</span>', html)
+    with models.app.app_context():
+        sharing.turn_off(letter_obj(models, lid))
+    assert '<span id="shared-marker">Not shared</span>' in client.get(f"/details?id={lid}").get_data(as_text=True)
+
+
+def test_deleting_a_letter_through_the_route_deletes_its_link_and_the_link_stops_working(client, models, sharing):
+    login(client)
+    lid = made(models, transcription="x")
+    token = shared_link(models, sharing, lid)
+    assert get_as(client, f"/s/{token}").status_code == 200
+    assert client.post(f"/delete/{lid}").status_code == 302
+    with models.app.app_context():
+        assert models.ShareLink.query.count() == 0
+    response = get_as(client, f"/s/{token}")
+    assert response.status_code == 404 and BAD_TEXT.encode() in response.data

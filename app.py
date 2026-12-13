@@ -308,7 +308,19 @@ def index():
     for letter_id, name in tag_rows:
         tags_by_letter.setdefault(letter_id, []).append(name)
 
-    letters = [{**row, "tags": tags_by_letter.get(row["id"], []), "snippet": None} for row in rows]
+    # Which of this user's letters have a live share link
+    shared_ids = set(db.session.execute(
+        text("""
+            SELECT share_links.letter_id
+            FROM share_links
+            JOIN letters ON letters.id = share_links.letter_id
+            WHERE letters.owner_id = :user_id AND share_links.active
+        """),
+        {"user_id": session["user_id"]},
+    ).scalars())
+
+    letters = [{**row, "tags": tags_by_letter.get(row["id"], []), "snippet": None, "shared": row["id"] in shared_ids}
+               for row in rows]
     query = request.args.get("q", "").strip()
     has_letters = bool(letters)
     matches = search.search_letters(session["user_id"], query)

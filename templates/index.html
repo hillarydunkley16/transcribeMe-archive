@@ -34,15 +34,14 @@
             <td class="fn" data-filename="{{ letter.filename }}"><a href="{{ url_for('details', id=letter.id, q=query or none) }}">{{ letter.filename }}</a></td>
             <td>{{ letter.sender or "" }}{% if letter.sender and letter.recipient %} to {% endif %}{{ letter.recipient or "" }}</td>
             <td data-date="{{ letter.letter_date or '' }}">{{ letter.letter_date or "" }}</td>
-            {# share-links adds a "Shared" word after the status #}
-            <td><span class="status {{ 'status--reviewed' if letter.status | lower == 'reviewed' else 'status--draft' }}">{{ letter.status | capitalize }}</span></td>
+            <td><span class="status {{ 'status--reviewed' if letter.status | lower == 'reviewed' else 'status--draft' }}">{{ letter.status | capitalize }}</span>{% if letter.shared %} <span class="status status--shared">Shared</span>{% endif %}</td>
             <td class="status">{% for tag in letter.tags if tag %}<a href="#" class="tag-link" data-tag="{{ tag }}">{{ tag }}</a>{% endfor %}</td>
             <td>{% if letter.snippet %}<span class="snippet">{{ letter.snippet | highlight }}</span>
                 {% elif letter.transcribed_pages %}<span class="snippet">{{ letter.transcribed_pages | truncate(80) }}</span>
                 {% else %}<span class="none">Not transcribed yet</span>{% endif %}</td>
             <td>
                 <form action="{{ url_for('delete', letter_id=letter.id) }}" method="post"
-                      data-confirm-question="Delete this letter and its pages? It can't be undone."
+                      data-confirm-question="Delete this letter and its pages? It can't be undone.{% if letter.shared %} Its link will stop working.{% endif %}"
                       data-confirm-verb="delete" data-confirm-working="Deleting">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="btn btn--text" type="submit" data-confirm-trigger>Delete</button>
