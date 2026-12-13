@@ -6,11 +6,11 @@ from flask import flash, render_template_string
 
 from conftest import login
 
-PAGE = '{% extends "owner.html" %}{% block title %}Test{% endblock %}{% block main %}<p id="body">hello</p>{% endblock %}'
+PAGE = '{% extends "layout.html" %}{% block title %}Test{% endblock %}{% block main %}<p id="body">hello</p>{% endblock %}'
 
 
 def render(app, logged_in=False, path="/", flashes=(), endpoint=None):
-    """Render a throwaway page on owner.html as the app would."""
+    """Render a throwaway page on layout.html as the app would."""
     with app.test_request_context(path):
         from flask import session
         if logged_in:
@@ -92,11 +92,26 @@ def test_logout_with_a_post_clears_the_session(client):
     assert client.get("/").status_code == 302  # back to login
 
 
-def test_no_page_extends_the_old_layout_any_more():
-    # layout.html (old) is only left for T8 to delete
+def test_every_page_extends_the_one_layout():
     import glob
-    users = [f for f in glob.glob("templates/*.html") if 'extends "layout.html"' in open(f).read()]
-    assert users == []
+    shell_users = {"layout.html", "shell.html"}
+    for f in glob.glob("templates/*.html"):
+        name = f.split("/")[-1]
+        if name.startswith("_") or name in shell_users:
+            continue
+        assert re.search(r'{% extends "(layout|shell).html" %}', open(f).read()), name
+    assert not __import__("os").path.exists("templates/owner.html")
+    assert not __import__("os").path.exists("static/index.css")
+
+
+def test_no_bootstrap_or_outside_links_remain():
+    import glob
+    for f in glob.glob("templates/*.html") + glob.glob("static/**/*.*", recursive=True):
+        text = open(f).read()
+        assert "bootstrap" not in text.lower(), f
+        assert "jsdelivr" not in text and "validator.w3.org" not in text, f
+        assert not re.search(r'class="[^"]*\b(navbar|container-fluid|form-control|img-fluid|col-md-\d|btn-link|float-right|my-3)\b', text), f
+        assert not re.search(r'(?:src|href)="https?://', text), f
 
 
 # ---- T2: apology page and Go back --------------------------------------------------------

@@ -114,10 +114,3 @@ def test_component_sheet_loads_the_shipped_css():
     assert "../static/css/components.css" in sheet
     assert "../static/confirm.js" in sheet
     assert not re.search(r"(?:src|href)=\"https?://", sheet)
-
-
-def test_owner_templates_untouched():
-    """The design-system module changes no owner page; layout.html still loads Bootstrap."""
-    layout = read("templates", "layout.html")
-    assert "bootstrap" in layout.lower()
-    assert "css/tokens.css" not in layout
