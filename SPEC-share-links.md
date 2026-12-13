@@ -16,10 +16,10 @@ Notes are **not** in this module. The shared page leaves a place for the notes s
 
 | # | Decision |
 |---|---|
-| 1 | **New table, no change to `letters`.** `ShareLink(id, letter_id unique FK, token unique nullable, created_at, turned_off_at nullable)`. A new table is made by `scripts/init_db.py`. Adding a column to an existing production table would need a hand-run `ALTER TABLE`, which is riskier. |
-| 2 | **One row per letter.** Create: new random token (`secrets.token_urlsafe(32)`), `created_at` now. Turn off: `token` set to NULL and `turned_off_at` set, so the old address dies. Create again: a new token. An old token can never match, because a NULL or replaced token is not in the table. |
-| 3 | The token is stored as is, not hashed, because the owner must be able to see and copy the link again later. A database leak would expose live links. That is acceptable for a private family archive, and I'm saying so plainly. |
-| 4 | **Unknown, turned-off and malformed tokens are indistinguishable.** One lookup by token; a miss returns the same bad-link page (screen 12), the same wording, status 404 and headers. Never any detail about whether a letter exists. |
+| 1 | **New table, no change to `letters`.** `ShareLink(id, letter_id unique FK, generation, active, created_at, turned_off_at nullable)`. A new table is made by `scripts/init_db.py`. Adding a column to an existing production table would need a hand-run `ALTER TABLE`, which is riskier. **No token is stored.** |
+| 2 | **The token is signed, not stored.** `token = "<letter_id>-<generation>-<mac>"`, where `mac` is the URL-safe base64 of `HMAC-SHA256(SECRET_KEY, "share-link:<letter_id>:<generation>")` (43 characters, 256 bits). Create: `generation` becomes 1 (first time) or goes up by one, and `active` is true. Turn off: `active` is false. Create again: `generation` goes up by one, so every earlier link stays dead. |
+| 3 | **A database leak alone exposes no live link.** Someone with only the database cannot compute a valid `mac`. The owner can still see and copy the link later, because the app recomputes it. Someone who has both the database and `SECRET_KEY` could. The letter id inside the token is not secret and only helps the lookup. **Changing `SECRET_KEY` turns off every link and logs everyone out.** The README must say so. Needs `SECRET_KEY` set (deployment T7). |
+| 4 | **Unknown, turned-off and malformed tokens are indistinguishable.** A token that does not parse, names no letter, is off, has an old generation or has a wrong `mac` all return the same bad-link page (screen 12), the same wording, status 404 and headers. The code always computes and compares a `mac` with `hmac.compare_digest`, even when the letter does not exist, so response time does not tell the cases apart. |
 | 5 | **Routes:** `GET /s/<token>` (shared view), `GET /s/<token>/page/<int:page_id>` (a page scan), `GET /share/<int:letter_id>` (owner controls), `POST /share/<int:letter_id>/create` and `POST /share/<int:letter_id>/off` (owner, login and CSRF token). Owner routes return 404 for someone else's letter. |
 | 6 | **Token-scoped scan route.** The page must belong to the letter that the token opens. Anything else gets the bad-link page. Bytes come through the `storage` interface from the deployment work (local disk in tests, Blob in production), never from a path in the URL. The response has the right content type and `X-Content-Type-Options: nosniff`. |
 | 7 | **Headers on every shared response:** `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` (so turning off takes effect at once), plus the `noindex` meta in the shell. |
@@ -50,7 +50,7 @@ Run app:   .venv/bin/flask --app app run --debug
 
 ```
 models.py                    → add ShareLink; Letter.share = relationship(..., uselist=False, cascade="all, delete-orphan")
-sharing.py                   → create_link, turn_off, find_letter_by_token, heading_for, status_for, format_date
+sharing.py                   → make_token, create_link, turn_off, link_for (the owner's current link), find_letter_by_token, heading_for, status_for, format_date
 app.py                       → the five routes above, bad_link_response(), shared-response headers
 templates/shared_letter.html → extends shell.html; heading, status, key, pages, notes placeholder
 templates/bad_link.html      → screen 12, one text for every case
@@ -63,22 +63,30 @@ tests/test_share.py, tests/js/share.test.mjs → new
 ## Code Style
 
 ```python
+TOKEN = re.compile(r"^(\d+)-(\d+)-([A-Za-z0-9_-]{43})$")
+
+
+def make_token(letter_id, generation):
+    """The link's token. It is recomputed each time, so nothing secret is stored."""
+    key = current_app.config["SECRET_KEY"].encode()
+    digest = hmac.new(key, f"share-link:{letter_id}:{generation}".encode(), hashlib.sha256).digest()
+    return f"{letter_id}-{generation}-{base64.urlsafe_b64encode(digest).decode().rstrip('=')}"
+
+
 def find_letter_by_token(token):
-    """The letter this token opens, or None. A turned-off, replaced or made-up token all give None."""
-    if not token:
-        return None
-    link = db.session.execute(db.select(ShareLink).filter_by(token=token)).scalars().first()
-    return link.letter if link else None
-
-
-def bad_link_response(extra=None):
-    """The one answer for every bad token: same page, same 404, same headers."""
-    return shared_response(render_template("bad_link.html", **(extra or {})), 404)
+    """The letter this token opens, or None. Off, replaced, made-up and malformed tokens all give None."""
+    match = TOKEN.match(token or "")
+    letter_id, generation = (int(match[1]), int(match[2])) if match else (0, 0)
+    link = db.session.execute(db.select(ShareLink).filter_by(letter_id=letter_id)).scalars().first()
+    expected = make_token(letter_id, generation)  # always computed, so timing does not reveal which case failed
+    good = bool(match) and hmac.compare_digest(expected, token) and link is not None \
+        and link.active and link.generation == generation
+    return link.letter if good else None
 ```
 
 ## Testing Strategy
 
-- **Model and helpers:** create, turn off, create again gives a different token and the old one finds nothing; one row per letter; deleting a letter deletes its link.
+- **Model and helpers:** create, turn off, create again gives a different token and the old one finds nothing; one row per letter; deleting a letter deletes its link; the owner's current link is recomputed identically each time; **no token or `mac` is written to any table** (a test reads the row and finds neither); a token made with a different `SECRET_KEY` finds nothing; tampering with any one character, or swapping the letter id or generation, finds nothing.
 - **Bad link, indistinguishable:** unknown token, turned-off token, replaced token and a very long or odd token all return byte-identical 404 bodies and the same headers.
 - **Shared view:** heading rule with all, some and no parts; each status line; flags underlined with the key shown only when flags exist; a letter with no pages; a page with no transcription; escaped output for hostile sender, recipient and transcription text.
 - **Scan route:** serves a page of this letter; a page of a different letter returns the bad-link page; a turned-off token returns the bad-link page; bytes come from the storage interface; `nosniff` and content type set.
@@ -91,8 +99,8 @@ def bad_link_response(extra=None):
 ## Boundaries
 
 - **Always:** answer every bad token the same way; escape all letter data; check ownership on every owner route; send the shared headers.
-- **Ask first:** running `init_db.py` against production; changing the table to add columns to `letters`; hashing tokens; changing the copy in `JOURNEY.md`; adding any outside link or script to the shared page.
-- **Never:** reveal whether a letter exists; log tokens; put a token in a log line, a flash message or an error page; serve a file by a path from the URL; let a relative change a transcription; add analytics or outside requests to the shared page.
+- **Ask first:** running `init_db.py` against production; changing the table to add columns to `letters`; changing how tokens are made; changing the copy in `JOURNEY.md`; adding any outside link or script to the shared page.
+- **Never:** reveal whether a letter exists; store a token or its `mac`; log tokens; put a token in a log line, a flash message or an error page; serve a file by a path from the URL; let a relative change a transcription; add analytics or outside requests to the shared page.
 
 ## Success Criteria
 
@@ -109,5 +117,5 @@ def bad_link_response(extra=None):
 ## Open Questions
 
 1. **Rate limit default:** 30 bad-link requests per minute per visitor. Fine, or different?
-2. **Storing the token as plain text (decision 3):** acceptable for this archive?
+2. **Changing `SECRET_KEY` turns off every link** (decision 3). Fine? The alternative is showing the link only once at creation and storing a hash, so a lost link needs "Create a new link".
 3. **`Cache-Control: no-store`** means every visit re-fetches the scans. Fine at this scale?
