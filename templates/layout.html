@@ -1,4 +1,6 @@
 {% extends "shell.html" %}
+{# Over HTTPS the CSRF check needs a Referer from this site on every form post. Other sites still get none. #}
+{% block referrer %}same-origin{% endblock %}
 {# The owner's page frame: nav and flash line on the bare shell. #}
 {% block head %}<meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/owner.css') }}">{% endblock %}
