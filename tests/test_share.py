@@ -826,7 +826,7 @@ def test_delete_confirm_mentions_the_link_only_for_a_shared_letter(client, model
     shared_link(models, sharing, shared)
     assert "Its link will stop working." in index_row(client, "shared.png")
     assert "Its link will stop working." not in index_row(client, "plain.png")
-    assert "Delete this letter and its pages?" in index_row(client, "shared.png")
+    assert "Delete this letter, its pages and its notes?" in index_row(client, "shared.png")
 
 
 def test_details_says_shared_or_not_shared_and_links_to_the_share_page(client, models, sharing):

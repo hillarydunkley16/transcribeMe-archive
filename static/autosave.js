@@ -96,7 +96,7 @@ async function autoSaveStatus(inputevent) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll("textarea").forEach((textarea) => textarea.addEventListener('input', debounce(autoSave)));
+    document.querySelectorAll(".details-form textarea").forEach((textarea) => textarea.addEventListener('input', debounce(autoSave)));
     const status = document.querySelector('[name = "status"]');
     if (status) status.addEventListener('change', autoSaveStatus);
 });

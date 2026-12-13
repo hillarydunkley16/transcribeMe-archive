@@ -7,7 +7,7 @@ See `tasks/plan-letter-notes.md`. Copy: `JOURNEY.md` screen 10 and flows F2, F3 
   - Verify: `.venv/bin/python -m pytest tests/test_notes.py -v` (empty, whitespace, 1,000 and 1,001, multi-byte, name 80 and 81, line breaks kept)
   - Files: `models.py`, `notes.py`, `scripts/init_db.py`, `tests/test_notes.py`
 
-- [ ] T2: Owner notes on details
+- [x] T2: Owner notes on details
   - Acceptance: `templates/_notes.html` owner variant after the last page ("Posting as {username}", list, empty line, Remove with the inline confirm); `POST /details/<id>/notes` and `POST /notes/<id>/delete` need login and CSRF and return 404 for another owner; "Jump to notes" added to the orientation line; delete-letter copy becomes "Delete this letter, its pages and its notes? It can't be undone."; no edit route exists; remove failure shows the "Not removed" line
   - Verify: `.venv/bin/python -m pytest tests/ -v`; a test asserts there is no edit route; remove a note in Chrome and see focus land on the Notes heading
   - Files: `templates/_notes.html`, `templates/details.html`, `templates/index.html`, `app.py`, `tests/test_notes.py`

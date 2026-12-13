@@ -1,0 +1,41 @@
+{# The notes section (JOURNEY screen 10). Owner variant: no name field, a Remove control on each note. #}
+<section id="notes" class="notes" aria-labelledby="notes-heading">
+    <h2 class="legend" id="notes-heading" tabindex="-1">Notes</h2>
+    <p class="status">Notes are visible to anyone who has this letter's link. Names aren't checked.</p>
+    {% for category, message in get_flashed_messages(with_categories=true) if category == "note" %}
+        <p class="msg" role="status">{{ message }}</p>
+    {% endfor %}
+    {% if notes | length > 5 %}<p><a href="#note-text">Skip to add a note</a></p>{% endif %}
+    {% if notes %}
+    <ol class="notes__list">
+        {% for note in notes %}
+        <li class="note">
+            <p class="note__text">{{ note.text }}</p>
+            <p class="note__by">{{ note.author_name }}, {{ note.created_at | stamp }}</p>
+            {% if remove_failed_id == note.id %}<p class="field__error" role="alert">{{ remove_failed_message }}</p>{% endif %}
+            <form action="{{ url_for('remove_note', note_id=note.id) }}" method="post"
+                  data-confirm-question="Remove this note? It will disappear for everyone with the link and can't be undone."
+                  data-confirm-verb="remove" data-confirm-working="Removing">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn--text" type="submit" data-confirm-trigger aria-label="Remove note from {{ note.author_name }}">Remove</button>
+            </form>
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    <p class="notes__empty">No notes yet. Notes from people with the link appear here.</p>
+    {% endif %}
+
+    <form class="notes__form" action="{{ url_for('owner_note', letter_id=letter.id) }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field{% if note_errors and note_errors.text %} field--error{% endif %}">
+            <label class="field__label" for="note-text">Add a note</label>
+            <textarea class="textarea" id="note-text" name="text" rows="4"
+                {% if note_errors and note_errors.text %}aria-describedby="note-text-error" aria-invalid="true" autofocus{% endif %}>{{ note_text or "" }}</textarea>
+            {% if note_errors and note_errors.text %}<p class="field__error" id="note-text-error">{{ note_errors.text }}</p>{% endif %}
+        </div>
+        <p class="status">Posting as {{ username }}.</p>
+        {% if note_failed %}<p class="field__error" role="alert">{{ note_failed }}</p>{% endif %}
+        <button class="btn btn--primary" type="submit" data-working="Adding">Add note</button>
+    </form>
+</section>

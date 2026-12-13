@@ -8,6 +8,7 @@
 <script src="{{ url_for('static', filename='tags.js') }}" defer></script>
 <script src="{{ url_for('static', filename='flags.js') }}" defer></script>
 <script src="{{ url_for('static', filename='owner.js') }}" defer></script>
+<script src="{{ url_for('static', filename='notes.js') }}" defer></script>
 {% if drafting_enabled %}<script src="{{ url_for('static', filename='draft.js') }}" defer></script>{% endif %}
 
 <p><a href="{{ url_for('index') }}">All letters</a></p>
@@ -40,7 +41,7 @@
         <span id="details-status" class="status" role="status" aria-live="polite"></span>
     </div>
 
-    <p class="status" id="orientation">{{ pages | length }} page{{ '' if pages | length == 1 else 's' }}.<span id="uncertain-count">{% if uncertain_count %} {{ uncertain_count }} uncertain word{{ '' if uncertain_count == 1 else 's' }}.{% endif %}</span></p>
+    <p class="status" id="orientation">{{ pages | length }} page{{ '' if pages | length == 1 else 's' }}.<span id="uncertain-count">{% if uncertain_count %} {{ uncertain_count }} uncertain word{{ '' if uncertain_count == 1 else 's' }}.{% endif %}</span> <a href="#notes">Jump to notes</a></p>
     <div id="orientation-actions">{% if uncertain_count %}
         <button type="button" class="btn" id="next-uncertain">Next uncertain word</button>
     {% endif %}</div>
@@ -85,9 +86,9 @@
     </section>
     {% endfor %}
 </form>
-<div id="notes"></div>
 {% else %}
 <p>This letter has no pages.</p>
 <p><a class="btn btn--primary" href="{{ url_for('upload') }}">Upload a letter</a></p>
 {% endif %}
+{% include "_notes.html" %}
 {% endblock %}

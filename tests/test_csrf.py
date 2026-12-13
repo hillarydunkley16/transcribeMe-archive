@@ -100,7 +100,7 @@ def test_upload_details_and_delete_work_with_tokens(csrf_client, models):
 
     # Details page: the form has a token and saving works with it
     details_token, count = page_token(csrf_client, f"/details?id={letter_id}")
-    assert count == 2  # the details form and Log Out
+    assert count == 3  # the details form, the note form and Log Out
     response = csrf_client.post("/submit", data={"id": letter_id, "status": "draft", "sender": "Ann",
                                                  "csrf_token": details_token})
     assert response.status_code != 400

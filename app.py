@@ -61,6 +61,7 @@ import drafting  # noqa: E402
 import pairing  # noqa: E402
 import ratelimit  # noqa: E402
 import sharing  # noqa: E402
+import notes  # noqa: E402
 
 LINK_EXPIRED = "This link has expired. Generate a new code on your computer."
 
@@ -331,16 +332,8 @@ def index():
         by_id = {letter["id"]: letter for letter in letters}
         letters = [{**by_id[letter_id], "snippet": snippet} for letter_id, snippet in matches if letter_id in by_id]
     return render_template("index.html", letters = letters, query = query, searched = matches is not None, has_letters = has_letters)
-@app.route("/details")
-@login_required
-def details():
-    letter_id = request.args.get('id', type=int)
-    if letter_id is None:
-        abort(404)
-    # Only the owner can open a letter; pages come from that letter, so they are owner-checked too
-    letter = db.session.execute(db.select(Letter).filter_by(id=letter_id, owner_id = session["user_id"])).scalars().first()
-    if letter is None:
-        abort(404)
+def render_details(letter, status=200, **extra):
+    """The details page. Used for a plain visit and for a note post or remove that has to show a message."""
     query = request.args.get("q", "").strip()
     # With a search, each page gets a read-only preview of its transcription with the matches highlighted
     previews = {page.id: search.highlight_terms(page.transcription, query) for page in letter.pages} if query else {}
@@ -348,9 +341,68 @@ def details():
     return render_template("details.html", letter = letter, pages = letter.pages, query = query, previews = previews,
                            uncertain_count = uncertain_count,
                            drafting_enabled = drafting.is_configured(), reviewed_message = drafting.REVIEWED_MESSAGE,
-                           just_uploaded = request.args.get("uploaded") == "1")
-    
-    
+                           just_uploaded = request.args.get("uploaded") == "1",
+                           notes = notes.list_notes(letter), username = session_username(), **extra), status
+
+
+def session_username():
+    user = db.session.get(User, session["user_id"])
+    return user.username if user else ""
+
+
+@app.route("/details")
+@login_required
+def details():
+    letter_id = request.args.get('id', type=int)
+    if letter_id is None:
+        abort(404)
+    # Only the owner can open a letter; pages come from that letter, so they are owner-checked too
+    return render_details(owned_letter_or_404(letter_id))
+
+
+NOTE_NOT_SAVED = "Not saved. Your note didn't go through. What you typed is still here. Try again in a moment."
+NOTE_NOT_REMOVED = "Not removed. Couldn't remove this note. It's still there. Try again."
+
+
+@app.route("/details/<int:letter_id>/notes", methods=["POST"])
+@login_required
+def owner_note(letter_id):
+    """The owner adds a note under their username. There is no name field: the name is never taken from the form."""
+    letter = owned_letter_or_404(letter_id)
+    name, body, errors = notes.validate(session_username()[:notes.NAME_LIMIT], request.form.get("text"))
+    errors.pop("name", None)
+    if errors:
+        return render_details(letter, status=400, note_text=request.form.get("text", ""), note_errors=errors)
+    try:
+        notes.add_note(letter, name, body)
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.error("Could not save a note", exc_info=True)
+        return render_details(letter, status=500, note_text=request.form.get("text", ""), note_failed=NOTE_NOT_SAVED)
+    flash("Note added.", "note")
+    return redirect(url_for("details", id=letter_id) + "#notes", code=303)
+
+
+@app.route("/notes/<int:note_id>/delete", methods=["POST"])
+@login_required
+def remove_note(note_id):
+    """The owner removes any note on their own letter. Other owners' notes look like missing ones."""
+    note = db.session.execute(
+        db.select(Note).join(Letter, Note.letter_id == Letter.id).where(Note.id == note_id, Letter.owner_id == session["user_id"])
+    ).scalars().first()
+    if note is None:
+        abort(404)
+    letter = note.letter
+    try:
+        notes.remove_note(note)
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.error("Could not remove a note", exc_info=True)
+        return render_details(db.session.get(Letter, letter.id), status=500, remove_failed_id=note_id, remove_failed_message=NOTE_NOT_REMOVED)
+    flash("Note removed.", "note")
+    return redirect(url_for("details", id=letter.id) + "#notes", code=303)
+
+
 @app.route("/upload", methods=["GET", "POST"])
 @login_required
 def upload():
