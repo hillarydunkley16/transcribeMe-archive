@@ -42,3 +42,51 @@ def test_flagged_filter_is_registered_and_safe(app):
     with app.test_request_context():
         out = render_template_string("{{ t | flagged }}", t="Dear [Martha?] <i>x</i>")
     assert out == 'Dear <span class="flag">Martha</span> &lt;i&gt;x&lt;/i&gt;'
+
+
+# ---------- Part B, T3: the orientation line on the details page ----------
+
+from conftest import login  # noqa: E402
+from test_owner_pages import details  # noqa: E402
+from test_search import make_letter  # noqa: E402
+
+
+def test_details_counts_flags_across_all_pages(client, models):
+    login(client)
+    html = details(client, make_letter(models, "alice", pages=["Dear [Martha?]", "plain", "[a?] and [illegible]"]))
+    assert ">3 pages." in html
+    assert "3 uncertain words." in html
+
+
+def test_details_says_one_uncertain_word_in_the_singular(client, models):
+    login(client)
+    html = details(client, make_letter(models, "alice", "Dear [Martha?]"))
+    assert "1 uncertain word." in html and "1 uncertain words" not in html
+
+
+def test_details_with_two_flags_shows_the_next_button_the_list_mount_and_the_script(client, models):
+    login(client)
+    html = details(client, make_letter(models, "alice", "[a?] [b?]"))
+    assert re.search(r'<div id="orientation-actions">\s*<button[^>]*id="next-uncertain"[^>]*>Next uncertain word</button>', html)
+    assert 'id="words-to-check"' in html
+    assert "flags.js" in html
+
+
+def test_details_with_no_flags_shows_no_count_button_or_list(client, models):
+    login(client)
+    html = details(client, make_letter(models, "alice", "Dear Martha, [Bracketed] and [no?"))
+    assert "uncertain word" not in html
+    assert "next-uncertain" not in html and "Next uncertain word" not in html
+    assert 'id="words-to-check"' not in html
+    assert ">1 page.<" in html
+
+
+def test_reviewed_does_not_change_the_count(client, models):
+    login(client)
+    letter_id = make_letter(models, "alice", "[a?] [b?]")
+    before = details(client, letter_id)
+    with models.app.app_context():
+        models.db.session.get(models.Letter, letter_id).status = "reviewed"
+        models.db.session.commit()
+    after = details(client, letter_id)
+    assert "2 uncertain words." in before and "2 uncertain words." in after

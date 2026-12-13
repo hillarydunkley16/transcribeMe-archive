@@ -196,7 +196,9 @@ def details():
     query = request.args.get("q", "").strip()
     # With a search, each page gets a read-only preview of its transcription with the matches highlighted
     previews = {page.id: search.highlight_terms(page.transcription, query) for page in letter.pages} if query else {}
+    uncertain_count = sum(flags.count(page.transcription) for page in letter.pages)
     return render_template("details.html", letter = letter, pages = letter.pages, query = query, previews = previews,
+                           uncertain_count = uncertain_count,
                            drafting_enabled = drafting.is_configured(), reviewed_message = drafting.REVIEWED_MESSAGE)
     
     

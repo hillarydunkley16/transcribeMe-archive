@@ -6,6 +6,7 @@
 <script src="{{ url_for('static', filename='autosave.js') }}" defer></script>
 <script src="{{ url_for('static', filename='magnify.js') }}" defer></script>
 <script src="{{ url_for('static', filename='tags.js') }}" defer></script>
+<script src="{{ url_for('static', filename='flags.js') }}" defer></script>
 <script src="{{ url_for('static', filename='owner.js') }}" defer></script>
 {% if drafting_enabled %}<script src="{{ url_for('static', filename='draft.js') }}" defer></script>{% endif %}
 
@@ -39,8 +40,11 @@
         <span id="details-status" class="status" role="status" aria-live="polite"></span>
     </div>
 
-    <p class="status" id="orientation">{{ pages | length }} page{{ '' if pages | length == 1 else 's' }}.<span id="uncertain-count"></span></p>
-    <div id="orientation-actions"></div>
+    <p class="status" id="orientation">{{ pages | length }} page{{ '' if pages | length == 1 else 's' }}.<span id="uncertain-count">{% if uncertain_count %} {{ uncertain_count }} uncertain word{{ '' if uncertain_count == 1 else 's' }}.{% endif %}</span></p>
+    <div id="orientation-actions">{% if uncertain_count %}
+        <button type="button" class="btn" id="next-uncertain">Next uncertain word</button>
+    {% endif %}</div>
+    {% if uncertain_count %}<div id="words-to-check"></div>{% endif %}
     <p class="advisory status">Editing is easier on a laptop. The boxes still work here and save as you type.</p>
 
     {% for page in pages %}
