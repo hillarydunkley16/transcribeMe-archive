@@ -25,7 +25,7 @@ A private web app for uploading scanned letters, transcribing them and searching
 
 The app reads `DATABASE_URL` from the environment or from `.env` (the real environment wins), for example `postgresql://user@localhost:5432/letter_archive`. It will not start without it.
 
-Set `SECRET_KEY` the same way. It signs the login cookie, and the app will not start without it. Make one with `python -c "import secrets; print(secrets.token_hex(32))"`. Create the tables (and upgrade an older database) with `python scripts/init_db.py`; it is safe to run again.
+Set `SECRET_KEY` the same way. It signs the login cookie and every share link, and the app will not start without it. **Changing it logs everyone out and turns off every share link.** Make one with `python -c "import secrets; print(secrets.token_hex(32))"`. Create the tables (and upgrade an older database) with `python scripts/init_db.py`; it is safe to run again.
 
 The tests wipe and recreate every table, so they use a separate database set in `TEST_DATABASE_URL`, for example `postgresql://user@localhost:5432/letter_archive_test`. pytest refuses to run if that variable is unset, is the same as `DATABASE_URL`, or names a database without `test` in its name.
 
@@ -113,6 +113,17 @@ Notes:
 - Uses the same file type and size limits as the normal upload.
 - Adds one dependency for the QR code (the Python `qrcode` package, or a small JS library).
 
+#### Share links
+
+The owner can make one private link per letter and send it to family. Anyone with the link can read the letter, with no account. Open a letter, choose **Share link**, then **Create link**.
+
+- **How a link works:** the link is `/s/<letter id>-<generation>-<signature>`. The signature is an HMAC made with `SECRET_KEY`, so **no link is stored anywhere**: the database only records whether a letter's link is on and which generation it is. Someone who gets a copy of the database alone cannot work out a live link.
+- **Turning a link off** stops it at once. **Creating a link again** gives a new address and the old one stays dead, even if it was still on.
+- **Changing `SECRET_KEY` turns off every share link** (and logs everyone out). Keep the same key unless you mean to.
+- **Bad links are all alike.** A link that is unknown, turned off, replaced or mistyped shows the same page with the same wording and status, so nobody can tell whether a letter exists. A visitor who keeps trying bad links gets a 429 after 30 a minute (`BAD_LINK_LIMIT`).
+- **What relatives see:** the heading, a line saying whether the words are checked, each page's scan beside its transcription, and unsure words underlined. They can't change anything. Shared pages are never indexed by search engines, send no referrer and are never cached.
+- **Deploying:** the `share_links` table is made by `python scripts/init_db.py`, like the others.
+
 ### v2.0: Claude drafts
 
 - [x] "Generate draft" button for each page
@@ -187,7 +198,8 @@ Set these for every environment you deploy (`npx vercel@latest env add NAME prod
 | Variable | Value |
 |---|---|
 | `DATABASE_URL` | Neon connection string for that environment, pooled (`-pooler` in the host). It must start with `postgresql://`. |
-| `SECRET_KEY` | A long random string that signs the login cookie. |
+| `SECRET_KEY` | A long random string that signs the login cookie and the share links. Changing it logs everyone out and turns off every share link. |
+| `BAD_LINK_LIMIT` | Optional. How many bad share-link requests one visitor may make a minute before getting a 429. Default 30. |
 | `ANTHROPIC_API_KEY` | Your Claude API key. |
 | `STORAGE_BACKEND` | `blob`. Leave it unset locally to keep scans on disk. |
 | `BLOB_READ_WRITE_TOKEN` | The token for the Blob store. Connecting the store to the project in the Vercel dashboard is not enough: copy the token, for example from a Preview variable, and add it for each environment. |

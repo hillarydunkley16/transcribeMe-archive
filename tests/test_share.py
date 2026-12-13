@@ -853,3 +853,50 @@ def test_deleting_a_letter_through_the_route_deletes_its_link_and_the_link_stops
         assert models.ShareLink.query.count() == 0
     response = get_as(client, f"/s/{token}")
     assert response.status_code == 404 and BAD_TEXT.encode() in response.data
+
+
+# ---------- T6: the whole journey, as the owner and a relative in a private window ----------
+
+def test_whole_journey_create_open_turn_off_new_link(csrf_client, app, models):
+    """Owner: details -> share -> create -> copy the link. Relative (fresh cookies): open it. Owner: turn off.
+    Relative: reload and see the bad-link page. Owner: create again; the old link stays dead."""
+    owner = csrf_client
+    relative = app.test_client()   # a private window: no cookies, no login
+
+    def token_from(page_html):
+        return csrf_token_in(page_html)
+
+    form = owner.get("/register").get_data(as_text=True)
+    owner.post("/register", data={"username": "alice", "password": "pw", "confirmation": "pw", "csrf_token": token_from(form)})
+    form = owner.get("/login").get_data(as_text=True)
+    owner.post("/login", data={"username": "alice", "password": "pw", "csrf_token": token_from(form)})
+    lid = made(models, pages=["Dear [Martha?],", "Love, Ada"], sender="Ada", recipient="Martha")
+
+    details = owner.get(f"/details?id={lid}").get_data(as_text=True)
+    assert "Not shared" in details and f"/share/{lid}" in details
+
+    page = owner.get(f"/share/{lid}").get_data(as_text=True)
+    owner.post(f"/share/{lid}/create", data={"csrf_token": csrf_token_in(page)})
+    page = owner.get(f"/share/{lid}").get_data(as_text=True)
+    first_url = link_in(page)
+    first_path = "/" + first_url.split("/", 3)[3]
+    assert "Shared" in owner.get(f"/details?id={lid}").get_data(as_text=True)
+
+    shown = relative.get(first_path)
+    assert shown.status_code == 200
+    body = shown.get_data(as_text=True)
+    assert "Ada to Martha" in body and '<span class="flag">Martha</span>' in body and "Page 2 of 2" in body
+    assert relative.get("/").status_code == 302   # the relative has no way into the owner's pages
+    assert relative.get(f"/details?id={lid}").status_code == 302
+
+    owner.post(f"/share/{lid}/off", data={"csrf_token": csrf_token_in(page)})
+    gone = relative.get(first_path)
+    assert gone.status_code == 404 and BAD_TEXT in gone.get_data(as_text=True)
+
+    page = owner.get(f"/share/{lid}").get_data(as_text=True)
+    assert "The link is turned off." in page
+    owner.post(f"/share/{lid}/create", data={"csrf_token": csrf_token_in(page)})
+    second_url = link_in(owner.get(f"/share/{lid}").get_data(as_text=True))
+    assert second_url != first_url
+    assert relative.get(first_path).status_code == 404
+    assert relative.get("/" + second_url.split("/", 3)[3]).status_code == 200
