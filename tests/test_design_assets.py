@@ -114,3 +114,13 @@ def test_component_sheet_loads_the_shipped_css():
     assert "../static/css/components.css" in sheet
     assert "../static/confirm.js" in sheet
     assert not re.search(r"(?:src|href)=\"https?://", sheet)
+
+
+def test_standalone_sheet_links_have_a_touch_target():
+    """Text links outside .nav carry .link-action so they meet --size-touch."""
+    css = read("static", "css", "components.css")
+    assert re.search(r"\.link-action\s*\{[^}]*min-height:\s*var\(--size-touch\)", css)
+    sheet = read("docs", "component-sheet.html")
+    for text in ("All letters", "Open page larger"):
+        for m in re.finditer(r"<a ([^>]*)>" + text + "</a>", sheet):
+            assert "link-action" in m.group(1)
