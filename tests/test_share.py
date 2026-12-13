@@ -328,3 +328,233 @@ def test_visitor_addresses_are_not_stored_as_written(client, models):
     with models.app.app_context():
         keys = [hit.key for hit in models.RateHit.query.filter_by(bucket="bad-link")]
     assert keys and all("203.0.113.77" not in key for key in keys)
+
+
+# ---------- T3: the shared view and the scan route ----------
+
+from conftest import PNG_BYTES  # noqa: E402
+
+
+def shared_link(models, sharing, lid):
+    with models.app.app_context():
+        return sharing.create_link(letter_obj(models, lid))
+
+
+def page_ids_of(models, lid):
+    with models.app.app_context():
+        return [p.id for p in models.Page.query.filter_by(letter_id=lid).order_by(models.Page.page_number)]
+
+
+def shared_html(client, token):
+    response = get_as(client, f"/s/{token}")
+    assert response.status_code == 200
+    return response.get_data(as_text=True)
+
+
+def test_shared_view_shows_heading_line_status_pages_and_notes_slot(client, models, sharing):
+    login(client)
+    lid = made(models, pages=["Dear Martha,", "Love, Ada"], sender="Ada", recipient="Martha", filename="secret-name.png")
+    html = shared_html(client, shared_link(models, sharing, lid))
+    assert "<title>Ada to Martha, Jul 1, 1843</title>" in html
+    assert "<h1>Ada to Martha, Jul 1, 1843</h1>" in html
+    assert "Someone shared this letter with you. You can read it and add a note." in html
+    assert "Transcribed by software; not yet checked" in html
+    assert "2 pages" in html and 'href="#notes"' in html and ">Jump to notes<" in html
+    assert "Page 1 of 2" in html and "Page 2 of 2" in html
+    assert "Dear Martha," in html and "Love, Ada" in html
+    assert 'id="notes"' in html
+
+
+def test_shared_view_is_bare_and_never_shows_owner_details(client, models, sharing):
+    login(client)
+    lid = made(models, transcription="hello", filename="secret-name.png")
+    html = shared_html(client, shared_link(models, sharing, lid))
+    for hidden in ("secret-name", "alice", "Log Out", "Upload", "Log In", "csrf", f"letter?id={lid}", "/details"):
+        assert hidden not in html, hidden
+    assert 'name="robots" content="noindex"' in html
+    assert not re.search(r'(?:src|href)="https?://', html)
+    assert "bootstrap" not in html.lower()
+
+
+def test_one_page_letters_have_no_page_count_or_jump_link(client, models, sharing):
+    login(client)
+    lid = made(models, transcription="just one")
+    html = shared_html(client, shared_link(models, sharing, lid))
+    assert "Jump to notes" not in html and " pages" not in html
+    assert "Page 1 of 1" in html
+
+
+def test_flags_are_underlined_without_brackets_and_the_key_shows_only_when_there_are_flags(client, models, sharing):
+    login(client)
+    flagged = made(models, pages=["Dear [Martha?], the [illegible] farm"], filename="f.png")
+    plain = made(models, pages=["Dear Martha"], filename="p.png")
+    html = shared_html(client, shared_link(models, sharing, flagged))
+    assert '<span class="flag">Martha</span>' in html and '<span class="flag">[illegible]</span>' in html
+    assert "[Martha?]" not in html
+    assert "Underlined words are ones the software wasn't sure of." in html or "wasn&#39;t sure of" in html
+    html = shared_html(client, shared_link(models, sharing, plain))
+    assert 'class="flag"' not in html and "Underlined words" not in html
+
+
+def test_no_counts_or_banners_about_flags_for_relatives(client, models, sharing):
+    login(client)
+    lid = made(models, pages=["[a?] [b?] [c?]"])
+    html = shared_html(client, shared_link(models, sharing, lid))
+    assert "uncertain word" not in html and "3 " not in html.split("</h1>")[1].split("Page 1")[0].replace("1843", "")
+
+
+def test_status_line_for_reviewed_and_untranscribed_letters(client, models, sharing):
+    login(client)
+    reviewed = made(models, transcription="words", filename="r.png")
+    blank = made(models, transcription="", filename="b.png")
+    with models.app.app_context():
+        models.db.session.get(models.Letter, reviewed).status = "reviewed"
+        models.db.session.commit()
+    assert "Checked by the owner" in shared_html(client, shared_link(models, sharing, reviewed))
+    html = shared_html(client, shared_link(models, sharing, blank))
+    assert "Not transcribed yet" in html and "No transcription yet for this page." in html
+
+
+def test_a_letter_with_no_pages_says_so(client, models, sharing):
+    login(client)
+    lid = made(models, transcription="x")
+    with models.app.app_context():
+        for page in models.Page.query.filter_by(letter_id=lid):
+            models.db.session.delete(page)
+        models.db.session.commit()
+    html = shared_html(client, shared_link(models, sharing, lid))
+    assert "This letter has no pages yet." in html and "Not transcribed yet" in html
+    assert "Jump to notes" not in html and "Page 1" not in html and 'id="notes"' in html
+
+
+def test_scans_link_to_the_token_scoped_route_and_open_in_a_new_tab(client, models, sharing):
+    login(client)
+    lid = made(models, pages=["one", "two"])
+    token = shared_link(models, sharing, lid)
+    first, second = page_ids_of(models, lid)
+    html = shared_html(client, token)
+    assert f'href="/s/{token}/page/{first}"' in html and f'src="/s/{token}/page/{second}"' in html
+    assert 'target="_blank"' in html and 'rel="noopener noreferrer"' in html
+    assert 'alt="Page 1 of 2, opens full size in a new tab"' in html
+    assert "/upload/" not in html   # never the owner's file route
+
+
+def test_pdf_pages_are_a_link_not_an_embedded_frame(client, models, sharing):
+    login(client)
+    lid = made(models, pages=["one", "two"])
+    with models.app.app_context():
+        models.Page.query.filter_by(letter_id=lid, page_number=2).one().file_path = "x/scan.pdf"
+        models.db.session.commit()
+    html = shared_html(client, shared_link(models, sharing, lid))
+    assert "Open page 2 (PDF)" in html and "<iframe" not in html
+
+
+def test_hostile_letter_text_is_escaped_everywhere(client, models, sharing):
+    login(client)
+    lid = made(models, pages=["<script>alert(1)</script> [<img src=x onerror=1>?]"],
+               sender="<b>Ada</b>", recipient='"><svg onload=1>')
+    html = shared_html(client, shared_link(models, sharing, lid))
+    for raw in ("<script>alert", "<b>Ada", "<svg", "<img src=x"):
+        assert raw not in html, raw
+    assert "&lt;script&gt;" in html and "&lt;b&gt;Ada" in html
+    assert set(re.findall(r'<span class="flag">', html)) == {'<span class="flag">'}
+
+
+def test_shared_page_has_the_shared_headers(client, models, sharing):
+    login(client)
+    lid = made(models, transcription="x")
+    response = get_as(client, f"/s/{shared_link(models, sharing, lid)}")
+    assert response.headers["X-Robots-Tag"] == "noindex, nofollow"
+    assert response.headers["Referrer-Policy"] == "no-referrer" and response.headers["Cache-Control"] == "no-store"
+
+
+def test_the_scan_route_serves_a_page_of_this_letter_with_the_right_type(client, models, sharing, monkeypatch):
+    import storage
+    login(client)
+    lid = made(models, transcription="x")
+    token = shared_link(models, sharing, lid)
+    (pid,) = page_ids_of(models, lid)
+    seen = []
+    monkeypatch.setattr(storage, "read_scan", lambda key: seen.append(key) or PNG_BYTES)
+    response = get_as(client, f"/s/{token}/page/{pid}")
+    assert response.status_code == 200 and response.data == PNG_BYTES
+    assert response.headers["Content-Type"] == "image/png"
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["Cache-Control"] == "no-store" and response.headers["Referrer-Policy"] == "no-referrer"
+    assert response.headers["X-Robots-Tag"] == "noindex, nofollow"
+    assert seen == ["x/page_1.png"]   # the key comes from the database, never from the URL
+
+
+def test_the_scan_route_content_types(client, models, sharing, monkeypatch):
+    import storage
+    login(client)
+    lid = made(models, pages=["a", "b"])
+    token = shared_link(models, sharing, lid)
+    jpg, pdf = page_ids_of(models, lid)
+    with models.app.app_context():
+        models.db.session.get(models.Page, jpg).file_path = "x/p.JPG"
+        models.db.session.get(models.Page, pdf).file_path = "x/p.pdf"
+        models.db.session.commit()
+    monkeypatch.setattr(storage, "read_scan", lambda key: b"data")
+    assert get_as(client, f"/s/{token}/page/{jpg}").headers["Content-Type"] == "image/jpeg"
+    assert get_as(client, f"/s/{token}/page/{pdf}").headers["Content-Type"] == "application/pdf"
+
+
+def test_a_page_of_another_letter_gets_the_bad_link_page(client, models, sharing, monkeypatch):
+    import storage
+    login(client)
+    mine = made(models, transcription="x", filename="a.png")
+    theirs = made(models, transcription="y", filename="b.png")
+    token = shared_link(models, sharing, mine)
+    (their_page,) = page_ids_of(models, theirs)
+    monkeypatch.setattr(storage, "read_scan", lambda key: PNG_BYTES)
+    wrong = get_as(client, f"/s/{token}/page/{their_page}", visitor="v1")
+    missing = get_as(client, f"/s/{token}/page/987654", visitor="v2")
+    unknown = get_as(client, "/s/nope/page/1", visitor="v3")
+    assert shape(wrong) == shape(missing) == shape(unknown)
+    assert wrong.status_code == 404 and BAD_TEXT.encode() in wrong.data
+
+
+def test_a_turned_off_link_serves_no_scan_and_no_page(client, models, sharing, monkeypatch):
+    import storage
+    login(client)
+    lid = made(models, transcription="x")
+    token = shared_link(models, sharing, lid)
+    (pid,) = page_ids_of(models, lid)
+    with models.app.app_context():
+        sharing.turn_off(letter_obj(models, lid))
+    monkeypatch.setattr(storage, "read_scan", lambda key: PNG_BYTES)
+    for path in (f"/s/{token}", f"/s/{token}/page/{pid}"):
+        response = get_as(client, path)
+        assert response.status_code == 404 and BAD_TEXT.encode() in response.data
+
+
+def test_a_missing_scan_file_looks_like_any_other_bad_link(client, models, sharing):
+    login(client)
+    lid = made(models, transcription="x")
+    token = shared_link(models, sharing, lid)
+    (pid,) = page_ids_of(models, lid)
+    response = get_as(client, f"/s/{token}/page/{pid}")   # no file was ever saved for it
+    assert response.status_code == 404 and BAD_TEXT.encode() in response.data
+
+
+def test_an_unusual_file_type_is_not_served(client, models, sharing, monkeypatch):
+    import storage
+    login(client)
+    lid = made(models, transcription="x")
+    token = shared_link(models, sharing, lid)
+    (pid,) = page_ids_of(models, lid)
+    with models.app.app_context():
+        models.db.session.get(models.Page, pid).file_path = "x/evil.html"
+        models.db.session.commit()
+    monkeypatch.setattr(storage, "read_scan", lambda key: b"<script>1</script>")
+    response = get_as(client, f"/s/{token}/page/{pid}")
+    assert response.status_code == 404 and b"<script>" not in response.data
+
+
+def test_a_page_with_a_failed_image_has_a_readable_fallback(client, models, sharing):
+    login(client)
+    lid = made(models, transcription="the words")
+    html = shared_html(client, shared_link(models, sharing, lid))
+    assert "Page image unavailable. This link may have been turned off. Ask the person who sent it for a new link." in html
+    assert "shared.js" in html

@@ -166,12 +166,40 @@ def not_found(error):
     return error
 
 
+SCAN_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf"}
+
+
 @app.route("/s/<token>")
 def shared_letter(token):
     letter = sharing.find_letter_by_token(token)
     if letter is None:
         return bad_link_response()
-    return shared_response(sharing.heading_for(letter))   # a plain placeholder; the real page comes next
+    pages = letter.pages
+    return shared_response(render_template(
+        "shared_letter.html", token=token, pages=pages, heading=sharing.heading_for(letter),
+        status_line=sharing.status_for(letter),
+        has_flags=any(flags.count(page.transcription) for page in pages)))
+
+
+@app.route("/s/<token>/page/<int:page_id>")
+def shared_scan(token, page_id):
+    """One page's scan, for a relative. The page must belong to the letter this token opens, and the bytes come
+    from storage by the key in the database, never from anything in the URL."""
+    letter = sharing.find_letter_by_token(token)
+    page = db.session.get(Page, page_id) if letter is not None else None
+    if page is None or page.letter_id != letter.id:
+        return bad_link_response()
+    content_type = SCAN_TYPES.get(os.path.splitext(page.file_path)[1].lower())
+    if content_type is None:
+        return bad_link_response()
+    try:
+        data = storage.read_scan(page.file_path)
+    except storage.ScanNotFound:
+        return bad_link_response()
+    response = shared_response(data)
+    response.headers["Content-Type"] = content_type
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.route("/healthz")

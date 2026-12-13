@@ -1,0 +1,37 @@
+{% extends "shell.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/shared.css') }}">{% endblock %}
+{% block main %}
+<script src="{{ url_for('static', filename='shared.js') }}" defer></script>
+<h1>{{ heading }}</h1>
+<p>Someone shared this letter with you. You can read it and add a note.</p>
+<p class="status">{{ status_line }}</p>
+{% if pages | length >= 2 %}
+<p class="status">{{ pages | length }} pages. <a href="#notes">Jump to notes</a></p>
+{% endif %}
+{% if has_flags %}<p class="status">Underlined words are ones the software wasn't sure of.</p>{% endif %}
+
+{% for page in pages %}
+{% set scan = url_for('shared_scan', token=token, page_id=page.id) %}
+<article class="page-row" aria-labelledby="page-label-{{ page.id }}">
+    <div class="page-row__track"><h2 class="page-row__label" id="page-label-{{ page.id }}">Page {{ loop.index }} of {{ pages | length }}</h2></div>
+    {% if page.file_path.lower().endswith('.pdf') %}
+    <p class="pdf-link"><a href="{{ scan }}" target="_blank" rel="noopener noreferrer">Open page {{ loop.index }} (PDF)</a></p>
+    {% else %}
+    <div class="scan-wrap">
+        <a class="scan scan-ph" href="{{ scan }}" target="_blank" rel="noopener noreferrer">
+            <img src="{{ scan }}" loading="lazy" alt="Page {{ loop.index }} of {{ pages | length }}, opens full size in a new tab"
+                 data-unavailable="Page image unavailable. This link may have been turned off. Ask the person who sent it for a new link.">
+        </a>
+        <p class="status scan-note" hidden>Page image unavailable. This link may have been turned off. Ask the person who sent it for a new link.</p>
+    </div>
+    {% endif %}
+    <div class="page-row__text">{% if (page.transcription or '').strip() %}{{ page.transcription | flagged }}{% else %}No transcription yet for this page.{% endif %}</div>
+</article>
+{% else %}
+<p>This letter has no pages yet.</p>
+{% endfor %}
+
+{# letter-notes fills this in. The anchor stays here so "Jump to notes" always has somewhere to go. #}
+<section id="notes" aria-label="Notes"></section>
+{% endblock %}

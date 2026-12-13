@@ -1,0 +1,7 @@
+/* The relative's page: reading layout on top of the shared components */
+.page-row__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.page-row__label { font: inherit; margin: 0; }
+.scan-wrap { display: grid; gap: var(--space-2); }
+.scan img { height: 100%; object-fit: contain; }
+.scan-note[hidden] { display: none; }
+.pdf-link { margin: 0; }
