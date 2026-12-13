@@ -77,6 +77,9 @@
 
 /* Upload page */
 .upload-form { max-width: 32rem; }
+/* One column: the four-across .fields grid is for the wide details page, not this narrow form */
+.upload-form .fields { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.upload-form .details-actions { margin-block-start: var(--space-5); }
 .phone-upload { margin-block-start: var(--space-7); max-width: 32rem; }
 .phone-upload > * + * { margin-block-start: var(--space-3); }
 .phone-upload__qr { max-width: 14rem; }
