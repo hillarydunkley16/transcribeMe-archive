@@ -38,7 +38,7 @@ Precondition: deployment T11 merged into the base branch. See `tasks/plan-csrf-a
 
 ## Phase 3: Prove it
 
-- [ ] T6: Check separate limits per visitor on a preview
+- [x] T6: Check separate limits per visitor on a preview (2026-12-13: laptop got 429 after 3 hits to a temporary route, phone on another address still got ok; route removed)
   - Acceptance: on a Vercel preview, one visitor is limited by a temporary limited route and a different visitor (different network or device) is not, which shows `ProxyFix` gives real addresses; the temporary route is removed afterwards
   - Verify: manual, using two devices or networks; note the result in the task
   - Files: `app.py` (temporary route, removed in the same task)
