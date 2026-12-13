@@ -909,3 +909,28 @@ def test_shared_pages_send_no_referrer_even_though_owner_pages_do_not(client, mo
     client.post("/logout")
     assert 'name="referrer" content="no-referrer"' in get_as(client, f"/s/{token}").get_data(as_text=True)
     assert 'name="referrer" content="no-referrer"' in get_as(client, "/s/not-a-link").get_data(as_text=True)
+
+
+# ---------- Behind a proxy the limit must count the visitor, not the proxy ----------
+
+def bad_link_keys(models):
+    with models.app.app_context():
+        return {row.key for row in models.RateHit.query.filter_by(bucket="bad-link")}
+
+
+def test_the_bad_link_limit_counts_the_forwarded_visitor_not_the_proxy(client, models, app):
+    app.config["BAD_LINK_LIMIT"] = 2
+    def ask(forwarded):
+        return client.get("/s/not-a-link", headers={"X-Forwarded-For": forwarded}, environ_overrides={"REMOTE_ADDR": "127.0.0.1"})
+    assert [ask("203.0.113.5").status_code for _ in range(3)] == [404, 404, 429]
+    assert ask("203.0.113.9").status_code == 404           # another visitor behind the same proxy is not blocked
+    assert len(bad_link_keys(models)) == 2
+
+
+def test_a_visitor_cannot_dodge_the_limit_by_writing_their_own_forwarded_header(client, models, app):
+    """The proxy adds the real address on the right. Anything the visitor puts on the left is ignored."""
+    app.config["BAD_LINK_LIMIT"] = 2
+    def ask(forwarded):
+        return client.get("/s/not-a-link", headers={"X-Forwarded-For": forwarded}, environ_overrides={"REMOTE_ADDR": "127.0.0.1"})
+    codes = [ask(f"10.0.0.{n}, 203.0.113.5").status_code for n in range(3)]
+    assert codes == [404, 404, 429]
