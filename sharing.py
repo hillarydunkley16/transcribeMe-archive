@@ -9,7 +9,7 @@ import hashlib
 import hmac
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import current_app
 
@@ -81,6 +81,14 @@ def format_date(value):
     except ValueError:
         return text
     return f"{parsed.strftime('%b')} {parsed.day}, {parsed.year}"
+
+
+def format_timestamp(seconds):
+    """A stored time (seconds since 1970) as "Dec 12, 2026", or "" when there is none."""
+    if seconds is None:
+        return ""
+    when = datetime.fromtimestamp(seconds, timezone.utc)
+    return f"{when.strftime('%b')} {when.day}, {when.year}"
 
 
 def heading_for(letter):

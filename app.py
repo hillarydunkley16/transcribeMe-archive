@@ -115,6 +115,7 @@ app.config["BAD_LINK_LIMIT"] = int(os.environ.get("BAD_LINK_LIMIT", "30"))
 
 app.add_template_filter(search.highlight_markup, "highlight")
 app.add_template_filter(flags.render, "flagged")
+app.add_template_filter(sharing.format_timestamp, "stamp")
 
 def login_required(f):
     """
@@ -200,6 +201,56 @@ def shared_scan(token, page_id):
     response.headers["Content-Type"] = content_type
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+def owned_letter_or_404(letter_id):
+    """The signed-in user's letter. Someone else's letter looks the same as a missing one."""
+    letter = db.session.execute(db.select(Letter).filter_by(id=letter_id, owner_id=session["user_id"])).scalars().first()
+    if letter is None:
+        abort(404)
+    return letter
+
+
+@app.route("/share/<int:letter_id>")
+@login_required
+def share_controls(letter_id):
+    """The owner's page for one letter's link. What it shows always comes from the database."""
+    letter = owned_letter_or_404(letter_id)
+    token = sharing.link_for(letter)
+    return render_template(
+        "share.html", letter=letter, has_pages=bool(letter.pages), status_line=sharing.status_for(letter),
+        link=letter.share, url=url_for("shared_letter", token=token, _external=True) if token else None)
+
+
+@app.route("/share/<int:letter_id>/create", methods=["POST"])
+@login_required
+def share_create(letter_id):
+    letter = owned_letter_or_404(letter_id)
+    if not letter.pages:
+        flash("Add at least one page before sharing.", "error")
+    else:
+        try:
+            sharing.create_link(letter)
+            flash("Link created.")
+        except SQLAlchemyError:
+            db.session.rollback()
+            app.logger.error("Could not create a share link", exc_info=True)
+            flash("Not created. Couldn't create the link, so nothing is shared. Try again.", "error")
+    return redirect(url_for("share_controls", letter_id=letter_id))
+
+
+@app.route("/share/<int:letter_id>/off", methods=["POST"])
+@login_required
+def share_off(letter_id):
+    letter = owned_letter_or_404(letter_id)
+    try:
+        sharing.turn_off(letter)
+        flash("Link turned off.")
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.error("Could not turn off a share link", exc_info=True)
+        flash("Not turned off. Couldn't turn off the link, so it still works. Try again.", "error")
+    return redirect(url_for("share_controls", letter_id=letter_id))
 
 
 @app.route("/healthz")

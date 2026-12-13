@@ -1,0 +1,56 @@
+{% extends "layout.html" %}
+
+{% block title %}Share this letter{% endblock %}
+
+{% block main %}
+<script src="{{ url_for('static', filename='share.js') }}" defer></script>
+<p><a href="{{ url_for('details', id=letter.id) }}">Back to letter</a></p>
+<h1>Share this letter</h1>
+<p>Anyone with the link can read this letter and its notes, and can add notes. They can't change anything. Anyone you send the link to can also pass it on. You can turn the link off whenever you like.</p>
+{% if has_pages %}
+    {% if status_line == "Not transcribed yet" %}<p class="status">They'll see page images only.</p>
+    {% elif status_line.startswith("Transcribed") %}<p class="status">They'll see: transcribed by software; not yet checked.</p>{% endif %}
+{% endif %}
+
+<div class="share" data-share-title="A letter shared with you">
+{% if url %}
+    {% if not has_pages %}<p class="status">This letter has no pages now. The link still works, and people who open it see "This letter has no pages yet."</p>{% endif %}
+    <div class="field">
+        <label class="field__label" for="share-link">Link to this letter</label>
+        <div class="share__row">
+            <input class="input" id="share-link" type="text" readonly value="{{ url }}">
+            <div class="share__buttons">
+                <button class="btn" type="button" id="copy-link" hidden>Copy link</button>
+                <button class="btn" type="button" id="share-button" hidden>Share</button>
+            </div>
+        </div>
+        <p class="status">Created {{ link.created_at | stamp }}.</p>
+        <p class="status" id="share-status" role="status" aria-live="polite"></p>
+    </div>
+    <form class="share__off" action="{{ url_for('share_off', letter_id=letter.id) }}" method="post"
+          data-confirm-question="Turn off this link? Anyone who has it won't be able to open the letter. Notes are kept."
+          data-confirm-verb="turn off" data-confirm-working="Turning off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn--text" type="submit" data-confirm-trigger>Turn off link</button>
+    </form>
+{% else %}
+    {% if link %}
+        <p>The link is turned off. Nobody can open the letter with it. Notes are kept.</p>
+    {% else %}
+        <p>This letter isn't shared.</p>
+    {% endif %}
+    {% if not has_pages %}<p class="status">Add at least one page before sharing.</p>{% endif %}
+    <form action="{{ url_for('share_create', letter_id=letter.id) }}" method="post" id="create-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="details-actions">
+            <button class="btn btn--primary" type="submit" data-working="Creating"{% if not has_pages %} disabled{% endif %}>{{ "Create a new link" if link else "Create link" }}</button>
+            <span class="status" id="create-status" role="status" aria-live="polite"></span>
+        </div>
+        {% if link %}<p class="status">A new link has a new address. The old one stays off.</p>{% endif %}
+    </form>
+{% endif %}
+</div>
+
+{# letter-notes replaces this with the real count #}
+<p class="status" id="note-count">No notes yet.</p>
+{% endblock %}

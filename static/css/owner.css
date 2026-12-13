@@ -92,3 +92,8 @@
   background: none; border: 0; font: var(--weight-regular) var(--text-reading)/var(--leading-ui) var(--font-serif);
 }
 .words-list .status { margin-inline-end: auto; }
+
+/* Share page: Copy link and Share fill the row on a phone, and sit beside the field on a laptop */
+.share__buttons { display: flex; gap: var(--space-2); }
+.share__buttons .btn { flex: 1; }
+@media (min-width: 48rem) { .share__buttons .btn { flex: none; } }

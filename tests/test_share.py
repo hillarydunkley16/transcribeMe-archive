@@ -558,3 +558,228 @@ def test_a_page_with_a_failed_image_has_a_readable_fallback(client, models, shar
     html = shared_html(client, shared_link(models, sharing, lid))
     assert "Page image unavailable. This link may have been turned off. Ask the person who sent it for a new link." in html
     assert "shared.js" in html
+
+
+# ---------- T4: the owner's share page ----------
+
+from sqlalchemy.exc import SQLAlchemyError  # noqa: E402
+
+
+def share_page(client, lid):
+    response = client.get(f"/share/{lid}")
+    assert response.status_code == 200
+    return response.get_data(as_text=True)
+
+
+def link_in(html):
+    found = re.search(r'<input[^>]*id="share-link"[^>]*value="([^"]+)"', html) or \
+        re.search(r'<input[^>]*value="([^"]+)"[^>]*id="share-link"', html)
+    return found.group(1) if found else None
+
+
+def csrf_token_in(html):
+    return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
+
+
+def test_owner_routes_need_a_login(client, models):
+    login(client)
+    lid = made(models, transcription="x")
+    client.post("/logout")
+    assert client.get(f"/share/{lid}").status_code == 302
+    for action in ("create", "off"):
+        assert client.post(f"/share/{lid}/{action}").status_code == 302
+    with models.app.app_context():
+        assert models.ShareLink.query.count() == 0
+
+
+def test_someone_elses_letter_is_a_404_for_every_owner_route(client, models, sharing):
+    login(client, "alice")
+    lid = made(models, transcription="x")
+    client.post("/logout")
+    login(client, "bob")
+    assert client.get(f"/share/{lid}").status_code == 404
+    assert client.post(f"/share/{lid}/create").status_code == 404
+    assert client.post(f"/share/{lid}/off").status_code == 404
+    assert client.get("/share/999999").status_code == 404
+    with models.app.app_context():
+        assert models.ShareLink.query.count() == 0
+
+
+def test_create_and_off_need_a_csrf_token(csrf_client, models, sharing):
+    csrf_client.get("/register")
+    login_page = csrf_client.get("/register").get_data(as_text=True)
+    token = csrf_token_in(login_page)
+    csrf_client.post("/register", data={"username": "alice", "password": "pw", "confirmation": "pw", "csrf_token": token})
+    token = csrf_token_in(csrf_client.get("/login").get_data(as_text=True))
+    csrf_client.post("/login", data={"username": "alice", "password": "pw", "csrf_token": token})
+    lid = made(models, transcription="x")
+    assert csrf_client.post(f"/share/{lid}/create").status_code == 400
+    assert csrf_client.post(f"/share/{lid}/off").status_code == 400
+    html = csrf_client.get(f"/share/{lid}").get_data(as_text=True)
+    assert csrf_client.post(f"/share/{lid}/create", data={"csrf_token": csrf_token_in(html)}).status_code == 302
+    html = csrf_client.get(f"/share/{lid}").get_data(as_text=True)
+    assert link_in(html)
+    assert csrf_client.post(f"/share/{lid}/off", data={"csrf_token": csrf_token_in(html)}).status_code == 302
+
+
+def test_not_shared_state(client, models):
+    login(client)
+    lid = made(models, transcription="words")
+    html = share_page(client, lid)
+    assert "<title>Share this letter</title>" in html and "<h1>Share this letter</h1>" in html
+    assert f'href="/details?id={lid}"' in html and "Back to letter" in html
+    assert "Anyone with the link can read this letter and its notes, and can add notes. They can&#39;t change anything." in html \
+        or "Anyone with the link can read this letter and its notes, and can add notes. They can't change anything." in html
+    assert "Anyone you send the link to can also pass it on. You can turn the link off whenever you like." in html
+    assert "This letter isn't shared." in html or "This letter isn&#39;t shared." in html
+    assert re.search(r'<button[^>]*type="submit"[^>]*>Create link</button>', html)
+    assert "share-link" not in html and "Copy link" not in html and "Turn off link" not in html
+    assert "No notes yet." in html
+
+
+def test_notice_matches_what_relatives_will_see(client, models, sharing):
+    login(client)
+    draft = made(models, transcription="words", filename="d.png")
+    blank = made(models, transcription="", filename="b.png")
+    reviewed = made(models, transcription="words", filename="r.png")
+    with models.app.app_context():
+        models.db.session.get(models.Letter, reviewed).status = "reviewed"
+        models.db.session.commit()
+    assert "They&#39;ll see: transcribed by software; not yet checked." in share_page(client, draft) \
+        or "They'll see: transcribed by software; not yet checked." in share_page(client, draft)
+    html = share_page(client, blank)
+    assert "page images only" in html and "transcribed by software" not in html
+    html = share_page(client, reviewed)
+    assert "transcribed by software" not in html and "page images only" not in html
+
+
+def test_a_letter_with_no_pages_cannot_be_shared(client, models):
+    login(client)
+    lid = made(models, transcription="x")
+    with models.app.app_context():
+        for page in models.Page.query.filter_by(letter_id=lid):
+            models.db.session.delete(page)
+        models.db.session.commit()
+    html = share_page(client, lid)
+    assert "Add at least one page before sharing." in html
+    assert re.search(r'<button[^>]*disabled[^>]*>Create link</button>', html)
+    response = client.post(f"/share/{lid}/create", follow_redirects=True)
+    assert "Add at least one page before sharing." in response.get_data(as_text=True)
+    with models.app.app_context():
+        assert models.ShareLink.query.count() == 0
+
+
+def test_creating_a_link_shows_it_and_it_opens_the_letter(client, models, sharing):
+    login(client)
+    lid = made(models, transcription="the words", sender="Ada", recipient="Bo")
+    response = client.post(f"/share/{lid}/create", follow_redirects=True)
+    html = response.get_data(as_text=True)
+    assert "Link created." in html
+    url = link_in(html)
+    assert url and url.startswith("http") and "/s/" in url
+    assert re.search(r'<input[^>]*id="share-link"[^>]*readonly', html) or re.search(r'<input[^>]*readonly[^>]*id="share-link"', html)
+    assert 'for="share-link"' in html and "Link to this letter" in html
+    assert "Copy link" in html and "Turn off link" in html and re.search(r"Created [A-Z][a-z]{2} \d{1,2}, \d{4}\.", html)
+    relative = client.get(url.split("://", 1)[1].split("/", 1)[1].join(["/", ""]))
+    assert relative.status_code == 200 and "Ada to Bo" in relative.get_data(as_text=True)
+
+
+def test_the_link_shown_is_the_same_each_time_the_page_loads(client, models):
+    login(client)
+    lid = made(models, transcription="x")
+    client.post(f"/share/{lid}/create")
+    assert link_in(share_page(client, lid)) == link_in(share_page(client, lid))
+
+
+def test_creating_again_replaces_the_link(client, models):
+    login(client)
+    lid = made(models, transcription="x")
+    client.post(f"/share/{lid}/create")
+    old = link_in(share_page(client, lid))
+    client.post(f"/share/{lid}/create")
+    new = link_in(share_page(client, lid))
+    assert old != new
+    old_path = "/" + old.split("/", 3)[3]
+    assert client.get(old_path).status_code == 404
+    assert client.get("/" + new.split("/", 3)[3]).status_code == 200
+
+
+def test_turning_off_kills_the_link_and_shows_the_turned_off_state(client, models):
+    login(client)
+    lid = made(models, transcription="x")
+    client.post(f"/share/{lid}/create")
+    url = link_in(share_page(client, lid))
+    html = client.post(f"/share/{lid}/off", follow_redirects=True).get_data(as_text=True)
+    assert "Link turned off." in html
+    assert "The link is turned off. Nobody can open the letter with it. Notes are kept." in html
+    assert "Create a new link" in html and "A new link has a new address. The old one stays off." in html
+    assert link_in(html) is None and "Copy link" not in html
+    assert client.get("/" + url.split("/", 3)[3]).status_code == 404
+
+
+def test_turn_off_is_a_confirmed_form_with_the_shared_confirm_pattern(client, models):
+    login(client)
+    lid = made(models, transcription="x")
+    client.post(f"/share/{lid}/create")
+    html = share_page(client, lid)
+    form = re.search(r'<form[^>]*action="/share/%d/off"[^>]*>' % lid, html).group(0)
+    assert 'data-confirm-question="Turn off this link? Anyone who has it won&#39;t be able to open the letter. Notes are kept."' in form \
+        or "Anyone who has it won't be able to open the letter. Notes are kept." in form
+    assert 'data-confirm-verb="turn off"' in form and "data-confirm-working=" in form
+    assert re.search(r"<button[^>]*data-confirm-trigger[^>]*>Turn off link</button>", html)
+
+
+def test_a_failed_create_says_so_and_shows_the_true_state(client, models, sharing, monkeypatch):
+    login(client)
+    lid = made(models, transcription="x")
+
+    def boom(letter):
+        raise SQLAlchemyError("down")
+    monkeypatch.setattr(sharing, "create_link", boom)
+    html = client.post(f"/share/{lid}/create", follow_redirects=True).get_data(as_text=True)
+    assert "Not created. Couldn&#39;t create the link, so nothing is shared. Try again." in html \
+        or "Not created. Couldn't create the link, so nothing is shared. Try again." in html
+    assert 'role="alert"' in html and link_in(html) is None and "This letter isn" in html
+
+
+def test_a_failed_turn_off_says_the_link_still_works(client, models, sharing, monkeypatch):
+    login(client)
+    lid = made(models, transcription="x")
+    client.post(f"/share/{lid}/create")
+
+    def boom(letter):
+        raise SQLAlchemyError("down")
+    monkeypatch.setattr(sharing, "turn_off", boom)
+    html = client.post(f"/share/{lid}/off", follow_redirects=True).get_data(as_text=True)
+    assert "Not turned off. Couldn&#39;t turn off the link, so it still works. Try again." in html \
+        or "Not turned off. Couldn't turn off the link, so it still works. Try again." in html
+    assert link_in(html) is not None
+
+
+def test_pages_removed_after_sharing_are_explained(client, models):
+    login(client)
+    lid = made(models, transcription="x")
+    client.post(f"/share/{lid}/create")
+    with models.app.app_context():
+        for page in models.Page.query.filter_by(letter_id=lid):
+            models.db.session.delete(page)
+        models.db.session.commit()
+    html = share_page(client, lid)
+    assert "This letter has no pages now. The link still works, and people who open it see" in html
+    assert link_in(html) is not None
+
+
+def test_the_share_page_loads_its_script_and_has_no_outside_requests(client, models):
+    login(client)
+    lid = made(models, transcription="x")
+    client.post(f"/share/{lid}/create")
+    html = share_page(client, lid)
+    assert "share.js" in html and "confirm.js" in html
+    assert not re.search(r'(?:src|href)="https?://', html)
+    assert 'data-share-title="A letter shared with you"' in html
+
+
+@pytest.mark.parametrize("stamp,expected", [(0, "Jan 1, 1970"), (1796000000, "Nov 30, 2026")])
+def test_format_timestamp(sharing, stamp, expected):
+    assert sharing.format_timestamp(stamp) == expected
+    assert sharing.format_timestamp(None) == ""
