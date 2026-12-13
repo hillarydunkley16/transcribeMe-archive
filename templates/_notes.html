@@ -60,6 +60,7 @@
         </div>
         {% if owner %}<p class="status">Posting as {{ username }}.</p>{% endif %}
         {% if note_failed %}<p class="field__error" role="alert">{{ note_failed }}</p>{% endif %}
+        <p class="status" id="note-status" role="status" aria-live="polite"></p>
         <button class="btn btn--primary" type="submit" data-working="Adding">Add note</button>
     </form>
 </section>

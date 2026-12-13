@@ -3,6 +3,7 @@
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/shared.css') }}">{% endblock %}
 {% block main %}
 <script src="{{ url_for('static', filename='shared.js') }}" defer></script>
+<script src="{{ url_for('static', filename='notes.js') }}" defer></script>
 <h1>{{ heading }}</h1>
 <p>Someone shared this letter with you. You can read it and add a note.</p>
 <p class="status">{{ status_line }}</p>

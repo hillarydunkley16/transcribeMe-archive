@@ -17,7 +17,7 @@ See `tasks/plan-letter-notes.md`. Copy: `JOURNEY.md` screen 10 and flows F2, F3 
   - Verify: `.venv/bin/python -m pytest tests/test_notes.py -v` including hostile text, rate limits for two visitors, and the nothing-saved test
   - Files: `app.py`, `templates/bad_link.html`, `tests/test_notes.py`
 
-- [ ] T4: Shared page notes and name memory
+- [x] T4: Shared page notes and name memory
   - Acceptance: `_notes.html` relative variant on the shared page with the "who sees notes" line, empty-state text, "Skip to add a note" above 5 notes, name field or "Posting as {name}. Not you?"; `notes.js` keeps the name in `localStorage`, clears it on Not you? with focus on the name field and "Name cleared.", shows the counter from 900, and falls back to the name field when storage throws; Enter in the note box adds a line; Enter in the name field moves to the note box
   - Verify: `node --test tests/js/`; `.venv/bin/python -m pytest tests/ -v`; post from a private window, return, and see the name remembered
   - Files: `templates/_notes.html`, `templates/shared_letter.html`, `static/notes.js`, `tests/js/notes.test.mjs`

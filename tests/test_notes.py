@@ -829,3 +829,18 @@ def test_a_failed_save_never_logs_the_note_or_the_name(client, models, sharing, 
     logged = " ".join(record.getMessage() + str(record.exc_info) for record in caplog.records)
     assert "private family secret" not in logged and "Aunt Martha" not in logged
     assert "Could not save a note" in logged
+
+
+# ---------- T4: the shared page loads the notes script and has somewhere to say things ----------
+
+def test_the_shared_page_loads_notes_js_and_has_a_live_status_line(client, models, sharing):
+    _, token = shared(models, sharing)
+    html = client.get(f"/s/{token}").get_data(as_text=True)
+    assert "notes.js" in html
+    assert re.search(r'<p[^>]*id="note-status"[^>]*role="status"|<p[^>]*role="status"[^>]*id="note-status"', notes_section(html))
+    assert not re.search(r'(?:src|href)="https?://', html)
+
+
+def test_a_hidden_name_field_really_hides_even_though_fields_are_grids():
+    css = open(os.path.join(ROOT, "static", "css", "components.css")).read()
+    assert re.search(r"\.notes\s+\[hidden\]\s*\{\s*display:\s*none", css)
