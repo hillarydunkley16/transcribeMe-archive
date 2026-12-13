@@ -252,6 +252,15 @@ def test_button_is_enabled_on_a_draft_letter(client, models, drafter):
     assert 'data-draft-button disabled' not in details_body(client, letter_id)
 
 
+def test_status_dropdown_carries_the_reviewed_reason_so_the_page_can_disable_the_button(client, models, drafter):
+    login(client, "alice")
+    letter_id = make_letter(models, "alice", "")   # a draft letter: the page may need to disable the button later
+
+    body = details_body(client, letter_id)
+
+    assert f'data-reviewed-message="{drafting_reviewed_reason()}"' in body
+
+
 def test_the_api_key_never_appears_in_the_page(client, models, drafter):
     login(client, "alice")
     letter_id = make_letter(models, "alice", "")
