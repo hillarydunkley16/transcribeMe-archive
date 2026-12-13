@@ -1,7 +1,8 @@
-"""Full-text search over letters (SQLite FTS5).
+"""Full-text search over letters (Postgres full-text search).
 
-One row per letter in the letters_fts virtual table. It holds a copy of the searchable text,
-so reindex_letter() just deletes and re-inserts that letter's row after any change.
+Each letter keeps one string of its searchable words (letters.search_text) and Postgres keeps an indexed
+tsvector computed from it (letters.search_vector, see models.py). reindex_letter() rebuilds the string after
+any change, and the vector follows by itself. Deleting a letter deletes its search data with it.
 """
 import re
 
@@ -15,42 +16,31 @@ from extensions import db
 MARK_OPEN = "\x02"
 MARK_CLOSE = "\x03"
 
+# ts_headline treats <tags> in the text as markup and drops them. Letters can contain < and >, so they are
+# swapped for these control characters while Postgres builds the snippet and swapped back afterwards.
+HIDE_ANGLES = "\x04\x05"
+
 MAX_TERMS = 10
 MAX_TERM_LENGTH = 64
+# Passed to ts_headline: one fragment of about a dozen words around the best match
+HEADLINE_OPTIONS = f"StartSel={MARK_OPEN}, StopSel={MARK_CLOSE}, MaxFragments=1, MinWords=5, MaxWords=15"
 
 
 def init_search_index():
-    """Create the FTS table if needed and index every existing letter the first time."""
-    already_there = db.session.execute(
-        text("SELECT 1 FROM sqlite_master WHERE name = 'letters_fts'")
-    ).first()
-    db.session.execute(text("""
-        CREATE VIRTUAL TABLE IF NOT EXISTS letters_fts USING fts5(
-            letter_id UNINDEXED, owner_id UNINDEXED,
-            filename, sender, recipient, tags, transcription
-        )
-    """))
-    if not already_there:
-        for (letter_id,) in db.session.execute(text("SELECT id FROM letters")).all():
-            reindex_letter(letter_id)
+    """Index every letter that has no search text yet (letters saved before search existed)."""
+    for (letter_id,) in db.session.execute(text("SELECT id FROM letters WHERE search_text IS NULL")).all():
+        reindex_letter(letter_id)
     db.session.commit()
 
 
 def reindex_letter(letter_id):
-    """Rebuild one letter's search row. Call it in the same transaction as the change."""
-    db.session.execute(text("DELETE FROM letters_fts WHERE letter_id = :id"), {"id": letter_id})
+    """Rebuild one letter's search text. Call it in the same transaction as the change."""
     db.session.execute(text("""
-        INSERT INTO letters_fts (letter_id, owner_id, filename, sender, recipient, tags, transcription)
-        SELECT l.id, l.owner_id, l.filename, l.sender, l.recipient,
-               (SELECT GROUP_CONCAT(name, ' ') FROM tags WHERE letter_id = l.id),
-               (SELECT GROUP_CONCAT(transcription, ' ')
-                  FROM (SELECT transcription FROM pages WHERE letter_id = l.id ORDER BY page_number))
-        FROM letters l WHERE l.id = :id
+        UPDATE letters SET search_text = concat_ws(' ', filename, sender, recipient,
+            (SELECT string_agg(name, ' ' ORDER BY id) FROM tags WHERE letter_id = letters.id),
+            (SELECT string_agg(transcription, ' ' ORDER BY page_number) FROM pages WHERE letter_id = letters.id))
+        WHERE id = :id
     """), {"id": letter_id})
-
-
-def remove_letter(letter_id):
-    db.session.execute(text("DELETE FROM letters_fts WHERE letter_id = :id"), {"id": letter_id})
 
 
 def query_terms(raw_query):
@@ -60,12 +50,13 @@ def query_terms(raw_query):
 
 
 def build_match_query(raw_query):
-    """A safe FTS5 MATCH string: every word quoted, matched as a prefix, and ANDed.
+    """A tsquery string: every word matched as a prefix, and all of them required.
+    Only letters and digits survive query_terms, so no tsquery syntax can get through.
     Returns None when there is nothing to search for."""
     terms = query_terms(raw_query)
     if not terms:
         return None
-    return " AND ".join(f'"{term}"*' for term in terms)
+    return " & ".join(f"{term}:*" for term in terms)
 
 
 def search_letters(owner_id, raw_query):
@@ -74,13 +65,14 @@ def search_letters(owner_id, raw_query):
     match = build_match_query(raw_query)
     if match is None:
         return None
+    # Rank 2 divides by the length of the text, so a short letter full of the word beats a long one with it once
     rows = db.session.execute(text("""
-        SELECT letter_id, snippet(letters_fts, -1, :open, :close, '…', 12) AS snippet
-        FROM letters_fts
-        WHERE letters_fts MATCH :match AND owner_id = :owner_id
-        ORDER BY bm25(letters_fts)
-    """), {"match": match, "owner_id": owner_id, "open": MARK_OPEN, "close": MARK_CLOSE}).all()
-    return [(letter_id, snippet) for letter_id, snippet in rows]
+        SELECT letters.id, ts_headline('simple', translate(letters.search_text, '<>', :hide), query, :options) AS snippet
+        FROM letters, to_tsquery('simple', :match) AS query
+        WHERE letters.owner_id = :owner_id AND letters.search_vector @@ query
+        ORDER BY ts_rank(letters.search_vector, query, 2) DESC, letters.id
+    """), {"match": match, "owner_id": owner_id, "options": HEADLINE_OPTIONS, "hide": HIDE_ANGLES}).all()
+    return [(letter_id, snippet.translate(str.maketrans(HIDE_ANGLES, "<>"))) for letter_id, snippet in rows]
 
 
 def highlight_markup(snippet):

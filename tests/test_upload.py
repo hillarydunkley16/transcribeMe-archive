@@ -32,8 +32,7 @@ def test_single_pdf_becomes_one_letter_with_one_page_per_pdf_page(client, app, m
     login(client)
     response = upload(client, [(pdf_bytes(2), "letter.pdf")])
 
-    assert response.status_code == 200
-    assert b"File uploaded successfully" in response.data
+    assert response.status_code == 302
     letters, pages = letters_and_pages(app, models)
     assert [name for _, name in letters] == ["letter.pdf"]
     assert [number for number, _ in pages] == [1, 2]
@@ -45,7 +44,7 @@ def test_single_image_becomes_one_page_letter(client, app, models):
     login(client)
     response = upload(client, [(PNG_BYTES, "scan.png")])
 
-    assert response.status_code == 200
+    assert response.status_code == 302
     letters, pages = letters_and_pages(app, models)
     assert [name for _, name in letters] == ["scan.png"]
     assert len(pages) == 1
@@ -103,7 +102,7 @@ def test_several_images_become_one_letter_in_natural_filename_order(client, app,
     files = [(JPG_BYTES + b"ten", "b_10.jpg"), (PNG_BYTES + b"one", "a_1.png"), (PNG_BYTES + b"two", "b_2.png")]
     response = upload(client, files)
 
-    assert response.status_code == 200
+    assert response.status_code == 302
     letters, pages = letters_and_pages(app, models)
     assert [name for _, name in letters] == ["a_1.png"]  # first image after sorting
     assert [number for number, _ in pages] == [1, 2, 3]
@@ -171,3 +170,98 @@ def test_upload_form_allows_multiple_files(client):
 def test_natural_sort_key(models):
     names = ["scan_10.jpg", "Scan_2.jpg", "scan_1.jpg", "notes.png", "a.png"]
     assert sorted(names, key=models.natural_sort_key) == ["a.png", "notes.png", "scan_1.jpg", "Scan_2.jpg", "scan_10.jpg"]
+
+
+# ---- the real reason is logged, not only the generic message ----
+
+def test_a_file_that_cannot_be_read_is_logged_with_its_real_error(client, app, models, caplog):
+    login(client)
+
+    with caplog.at_level("ERROR"):
+        response = upload(client, [(b"%PDF-1.4 this is not a real pdf", "broken.pdf")])
+
+    assert response.status_code == 400
+    assert "broken.pdf could not be read" in response.get_data(as_text=True)
+    errors = [record for record in caplog.records if record.levelname == "ERROR"]
+    assert errors, "the underlying error was swallowed"
+    assert errors[0].exc_info is not None          # the traceback is there for whoever debugs it
+    assert "broken.pdf" in errors[0].getMessage()
+    assert "this is not a real pdf" not in errors[0].getMessage()   # never the file's contents
+
+
+# ---- after a successful upload the browser is sent to the letter's details page ----
+
+def new_letter_id(app, models):
+    letters, _ = letters_and_pages(app, models)
+    assert len(letters) == 1
+    return letters[0][0]
+
+
+def test_a_successful_upload_redirects_to_the_letters_details_page(client, app, models):
+    login(client)
+
+    response = upload(client, [(pdf_bytes(2), "letter.pdf")])
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == f"/details?id={new_letter_id(app, models)}&uploaded=1"
+
+
+def test_the_details_page_after_an_upload_says_so_and_links_to_upload_another(client, app, models):
+    login(client)
+
+    response = upload(client, [(pdf_bytes(2), "letter.pdf")])
+    page = client.get(response.headers["Location"])
+
+    body = page.get_data(as_text=True)
+    assert page.status_code == 200
+    assert "Letter uploaded" in body
+    assert 'href="/upload"' in body
+    assert body.count("<textarea") == 2          # the letter's two pages, ready to transcribe
+
+
+def test_the_details_page_without_the_upload_flag_has_no_upload_notice(client, app, models):
+    login(client)
+    upload(client, [(pdf_bytes(1), "letter.pdf")])
+
+    body = client.get(f"/details?id={new_letter_id(app, models)}").get_data(as_text=True)
+
+    assert "Letter uploaded" not in body
+
+
+def test_refreshing_after_an_upload_does_not_upload_it_again(client, app, models):
+    login(client)
+    response = upload(client, [(pdf_bytes(1), "letter.pdf")])
+
+    client.get(response.headers["Location"])
+    client.get(response.headers["Location"])
+
+    assert len(letters_and_pages(app, models)[0]) == 1
+
+
+def test_a_rejected_upload_stays_on_the_upload_page_without_the_old_form(client, app, models):
+    login(client)
+
+    response = upload(client, [(b"not an image", "fake.png")])
+
+    body = response.get_data(as_text=True)
+    assert response.status_code == 400
+    assert "fake.png could not be read" in body
+    assert "<select" not in body                  # no leftover status or Apple/Banana dropdowns
+    assert "Submit transcriptions" not in body
+
+
+def test_a_storage_failure_says_it_could_not_be_saved_and_leaves_nothing(client, app, models, monkeypatch, caplog):
+    import storage
+
+    def broken(key, data):
+        raise storage.StorageError("disk is read-only")
+
+    monkeypatch.setattr(storage, "save_scan", broken)
+    login(client)
+    response = upload(client, [(PNG_BYTES, "scan.png")])
+    body = response.get_data(as_text=True)
+    assert response.status_code == 503
+    assert "could not be saved" in body and "could not be read" not in body
+    letters, pages = letters_and_pages(app, models)
+    assert letters == [] and pages == []
+    assert "disk is read-only" in caplog.text

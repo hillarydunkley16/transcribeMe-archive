@@ -16,10 +16,22 @@ A private web app for uploading scanned letters, transcribing them and searching
 | Part           | Choice                                  |
 | -------------- | --------------------------------------- |
 | Backend        | Python with Flask                       |
-| Database       | SQLite                                  |
+| Database       | Postgres                                |
 | Frontend       | HTML, CSS, JavaScript                   |
 | AI (from v2.0) | Claude API, called only from the server |
 | Demo data      | Sample letters only, no client material |
+
+### Database setup (Postgres)
+
+The app reads `DATABASE_URL` from the environment or from `.env` (the real environment wins), for example `postgresql://user@localhost:5432/letter_archive`. It will not start without it.
+
+Set `SECRET_KEY` the same way. It signs the login cookie, and the app will not start without it. Make one with `python -c "import secrets; print(secrets.token_hex(32))"`. Create the tables (and upgrade an older database) with `python scripts/init_db.py`; it is safe to run again.
+
+The tests wipe and recreate every table, so they use a separate database set in `TEST_DATABASE_URL`, for example `postgresql://user@localhost:5432/letter_archive_test`. pytest refuses to run if that variable is unset, is the same as `DATABASE_URL`, or names a database without `test` in its name.
+
+```
+TEST_DATABASE_URL=postgresql://user@localhost:5432/letter_archive_test .venv/bin/python -m pytest
+```
 
 
 
@@ -78,7 +90,7 @@ date --> form
 - [x] Zoom and pan on the scan
 - [x] Autosave
 - [x] Tag letters, then filter the home list by tag (free-text tags, no person/place/topic types)
-- [x] Full-text search with highlighted matches (SQLite FTS5)
+- [x] Full-text search with highlighted matches (SQLite FTS5 at first, now Postgres full-text search)
 - [x] Delete
 - [x] Upload from a phone by scanning a QR code (see below)
 
@@ -163,3 +175,47 @@ Tags use one table with a one-to-many link: each row belongs to a single letter,
 - Passwords are stored only as hashes.
 - The API key stays in a server environment variable, never in JavaScript or GitHub.
 
+
+## Deploying to Vercel
+
+The app runs on Vercel as one Python function (`vercel.json` sets a 120 s limit for slow drafts), plus one small TypeScript function, `api/blob-token.ts`, that hands the browser a short-lived upload token. Sessions are signed cookies, so no server keeps state. Data lives in Neon Postgres, scans in a private Vercel Blob store.
+
+### Environment variables
+
+Set these for every environment you deploy (`npx vercel@latest env add NAME production`, or `preview`). Never reuse a `SECRET_KEY` between environments.
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | Neon connection string for that environment, pooled (`-pooler` in the host). It must start with `postgresql://`. |
+| `SECRET_KEY` | A long random string that signs the login cookie. |
+| `ANTHROPIC_API_KEY` | Your Claude API key. |
+| `STORAGE_BACKEND` | `blob`. Leave it unset locally to keep scans on disk. |
+| `BLOB_READ_WRITE_TOKEN` | The token for the Blob store. Connecting the store to the project in the Vercel dashboard is not enough: copy the token, for example from a Preview variable, and add it for each environment. |
+
+### Steps
+
+1. `npx vercel@latest login`, then `npx vercel@latest link` once.
+2. Set the variables above.
+3. Create or update the tables, against that environment's database: `DATABASE_URL=<that database> python scripts/init_db.py`.
+4. `npx vercel@latest deploy` makes a preview (the project's very first deploy goes to production). Check `/healthz`. `npx vercel@latest deploy --prod` publishes to production.
+5. Optional, once: put the five sample pages from `eval/pages` into a demo account, with no transcriptions:
+   `DATABASE_URL=<that database> STORAGE_BACKEND=blob BLOB_READ_WRITE_TOKEN=<token> IMPORT_PASSWORD=<password> python scripts/import_eval_pages.py --username demo`
+   Add `--dry-run` first to see the plan. It is safe to run twice.
+
+Set secrets in your own terminal, not in files you commit. Read them into the shell with `read -rs NAME` so they stay out of your history.
+
+### Local development
+
+Use a Neon dev branch or a local Postgres for `DATABASE_URL`, and a separate database whose name contains `test` for `TEST_DATABASE_URL`. Scans go to `uploads/` on disk. `python app.py` or `flask run` as usual.
+
+### Free-tier limits
+
+- Vercel Hobby: functions run at most 300 s (this app asks for 120 s). Uploads go straight from the browser to Blob, so the 4.5 MB request limit does not apply to scans.
+- Neon Free: 1 GB per project. Writes fail past that instead of charging.
+- Vercel Blob Hobby: 1 GB stored, 10 GB transfer, 10,000 simple and 2,000 advanced operations a month. Going over blocks access instead of charging.
+
+### Known limits
+
+- There is no CSRF protection on the forms. Fine for a demo, worth adding before real users rely on it.
+- The page layout loads Bootstrap from the jsDelivr CDN. A browser or network that blocks it shows the pages unstyled.
+- The Claude call has a 50 s timeout and one retry, so the worst case (100 s) fits the 120 s limit.
