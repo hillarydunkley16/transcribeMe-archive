@@ -90,7 +90,7 @@ Plan: `tasks/plan-deployment.md`. Spec: `SPEC-deployment.md`.
   - Verify: run against a test database, then confirm 5 pages, empty transcriptions, and a search for a word that only appears in transcriptions finds nothing. Script has a test using generated images, not your real files.
   - Files: `scripts/import_eval_pages.py`, `tests/test_import.py`
 
-- [ ] T14: README "Deploying to Vercel" and final manual check
+- [x] T14: README "Deploying to Vercel" and final manual check
   - Acceptance: README documents env vars, the one-time schema and seed steps, local dev against Postgres, and the free-tier limits from the spec. The spec's nine success criteria are checked on the preview, with results written to the bottom of `SPEC-deployment.md`.
   - Verify: full suite green. Manual run-through: register, phone upload via QR, draft, search, redeploy, confirm data still there. CSRF gap restated to you with a recommendation.
   - Files: `README.md`, `SPEC-deployment.md`

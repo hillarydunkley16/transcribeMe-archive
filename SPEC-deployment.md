@@ -166,8 +166,8 @@ None. Approved by the user, pending implementation checks noted under Research (
 | 4 | QR link is https, phone upload appears on the laptop | Pass on the preview (T11). Reported working on production. |
 | 5 | Claude draft inside the time limit, saved | Pass. 1.5 s on the preview, and Generate draft works on production. Worst case is 100 s against the 120 s limit. |
 | 6 | Ranked, highlighted, per-user search | Pass. Covered by tests, and reported working on production. |
-| 7 | Data unchanged after a redeploy | See below. |
-| 8 | Full suite on Postgres | See below. |
+| 7 | Data unchanged after a redeploy | Pass. After redeploying production, `demo`'s letter and `check2`'s upload were both still there. |
+| 8 | Full suite on Postgres | Pass. 275 passed against the Neon `test` branch. |
 | 9 | No secrets in git history or output | Pass. The only matches are fake `...-test-...` fixtures. No env file was ever committed. |
 
 Seed: one letter of five pages, no transcriptions, for the `demo` user, put in by `scripts/import_eval_pages.py`.
