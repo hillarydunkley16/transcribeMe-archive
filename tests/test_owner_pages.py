@@ -329,7 +329,7 @@ def test_delete_uses_the_inline_confirm_not_a_browser_dialog(client, models):
     make_letter(models)
     html = index_html(client)
     form = re.search(r'<form[^>]*action="/delete/\d+"[^>]*>.*?</form>', html, re.S).group(0)
-    assert "data-confirm-question=\"Delete this letter and its pages? It can't be undone.\"" in form
+    assert "data-confirm-question=\"Delete this letter, its pages and its notes? It can't be undone.\"" in form
     assert 'data-confirm-verb="delete"' in form and "data-confirm-trigger" in form
     assert 'name="csrf_token"' in form and 'method="post"' in form.lower()
     assert "confirm(" not in html and "onsubmit" not in html
@@ -454,7 +454,7 @@ def test_no_pages_state_links_to_upload(client, models):
 def test_hooks_for_later_modules_exist_as_empty_containers(client, models):
     login(client)
     html = details(client, make_search_letter(models, "alice", "text"))
-    for hook in ("uncertain-count", "orientation-actions", "notes"):   # shared-marker is filled by share-links now
+    for hook in ("uncertain-count", "orientation-actions"):   # shared-marker and notes are filled by their modules now
         assert re.search(r'id="%s"[^>]*></(span|div)>' % hook, html), hook
 
 

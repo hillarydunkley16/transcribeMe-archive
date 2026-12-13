@@ -217,7 +217,8 @@ def test_the_details_page_after_an_upload_says_so_and_links_to_upload_another(cl
     assert page.status_code == 200
     assert "Letter uploaded" in body
     assert 'href="/upload"' in body
-    assert body.count("<textarea") == 2          # the letter's two pages, ready to transcribe
+    letter_form = body[body.index('class="details-form'):body.index("</form>", body.index('class="details-form'))]
+    assert letter_form.count("<textarea") == 2   # the letter's two pages, ready to transcribe (the note box is outside the form)
 
 
 def test_the_details_page_without_the_upload_flag_has_no_upload_notice(client, app, models):

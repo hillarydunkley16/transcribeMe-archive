@@ -1,7 +1,7 @@
 {# Nothing is drawn when there are no messages. Errors are announced at once; the rest politely. #}
 {% set messages = get_flashed_messages(with_categories=true) %}
 {% if messages %}
-    {% for category, message in messages %}
+    {% for category, message in messages if category != "note" %}
         <p class="msg{% if category == "error" %} msg--error{% endif %}" role="{{ "alert" if category == "error" else "status" }}">{{ message }}</p>
     {% endfor %}
 {% endif %}

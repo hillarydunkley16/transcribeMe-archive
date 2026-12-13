@@ -54,13 +54,14 @@ IMAGE_SIGNATURES = {
 }
 # Reject request bodies over 25 MB (Flask raises RequestEntityTooLarge, handled below)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
-from models import Letter, User, Page, Tag, RateHit, ShareLink  # noqa: E402
+from models import Letter, User, Page, Tag, RateHit, ShareLink, Note  # noqa: E402
 import flags  # noqa: E402
 import search  # noqa: E402
 import drafting  # noqa: E402
 import pairing  # noqa: E402
 import ratelimit  # noqa: E402
 import sharing  # noqa: E402
+import notes  # noqa: E402
 
 LINK_EXPIRED = "This link has expired. Generate a new code on your computer."
 
@@ -114,6 +115,8 @@ def too_many_requests(retry_after=60):
 
 # Shared pages: how many bad-link requests one visitor may make a minute before they get a 429
 app.config["BAD_LINK_LIMIT"] = int(os.environ.get("BAD_LINK_LIMIT", "30"))
+app.config["NOTE_MINUTE_LIMIT"] = int(os.environ.get("NOTE_MINUTE_LIMIT", "5"))    # notes per visitor per minute
+app.config["NOTE_HOUR_LIMIT"] = int(os.environ.get("NOTE_HOUR_LIMIT", "20"))       # notes per link per hour
 
 app.add_template_filter(search.highlight_markup, "highlight")
 app.add_template_filter(flags.render, "flagged")
@@ -150,14 +153,29 @@ def visitor_key():
     return hashlib.sha256(address.encode()).hexdigest()[:16]
 
 
+ECHO_NAME_LIMIT = 200      # the bad-link page repeats what was typed; cut it so the page cannot bounce big text
+ECHO_TEXT_LIMIT = 5000
+
+
+def note_echo():
+    """For a note post that reached a bad link: the name and note the person typed, to show back to them and never
+    to store. None for any other request. It only reflects their own request, so it reveals nothing about a letter."""
+    if request.method != "POST" or not request.path.endswith("/notes"):
+        return None
+    name = (request.form.get("name") or "").strip()[:ECHO_NAME_LIMIT]
+    body = (request.form.get("text") or "")[:ECHO_TEXT_LIMIT]
+    return {"name": name, "text": body} if (name or body) else None
+
+
 def bad_link_response():
     """The one answer for every bad token (unknown, turned off, replaced, malformed): same page, same 404, same
-    headers. A visitor who keeps asking gets a 429 instead."""
+    headers. A visitor who keeps asking gets a 429 instead. A note post adds a block with what they typed."""
+    echo = note_echo()
     if not ratelimit.allow("bad-link", visitor_key(), app.config["BAD_LINK_LIMIT"], 60):
-        response = shared_response(render_template("bad_link_limited.html"), 429)
+        response = shared_response(render_template("bad_link_limited.html", echo=echo), 429)
         response.headers["Retry-After"] = "60"
         return response
-    return shared_response(render_template("bad_link.html"), 404)
+    return shared_response(render_template("bad_link.html", echo=echo), 404)
 
 
 @app.errorhandler(404)
@@ -169,7 +187,24 @@ def not_found(error):
     return error
 
 
+@app.errorhandler(405)
+def method_not_allowed(error):
+    """A wrong method on a /s/ address is a bad link too, so no /s/ address answers differently from the rest."""
+    if request.path.startswith("/s/"):
+        return bad_link_response()
+    return error
+
+
 SCAN_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".pdf": "application/pdf"}
+
+
+def render_shared(token, letter, status=200, **extra):
+    """The shared page. Used for a plain visit and for a note post that has to show a message."""
+    pages = letter.pages
+    return shared_response(render_template(
+        "shared_letter.html", token=token, letter=letter, pages=pages, heading=sharing.heading_for(letter),
+        status_line=sharing.status_for(letter), notes=notes.list_notes(letter),
+        has_flags=any(flags.count(page.transcription) for page in pages), **extra), status)
 
 
 @app.route("/s/<token>")
@@ -177,11 +212,48 @@ def shared_letter(token):
     letter = sharing.find_letter_by_token(token)
     if letter is None:
         return bad_link_response()
-    pages = letter.pages
-    return shared_response(render_template(
-        "shared_letter.html", token=token, pages=pages, heading=sharing.heading_for(letter),
-        status_line=sharing.status_for(letter),
-        has_flags=any(flags.count(page.transcription) for page in pages)))
+    return render_shared(token, letter, added=request.args.get("added") == "1")
+
+
+NOTE_BUSY_MINUTE = "You've added several notes in a short time. Wait a minute, then try again. What you typed is still here."
+NOTE_BUSY_HOUR = "This letter has had a lot of notes in the last hour. Try again a little later. What you typed is still here."
+NOTE_FULL = f"This letter already has {notes.MAX_NOTES} notes, the most it can hold. No more can be added."
+
+
+@app.route("/s/<token>/notes", methods=["POST"])
+@csrf.exempt  # a relative has no session, so there is nothing for another site to ride on; the signed link is the credential
+def shared_note(token):
+    """A relative adds a note. No account, no cookie. A bad token gets the bad-link page like every other request."""
+    letter = sharing.find_letter_by_token(token)
+    if letter is None:
+        return bad_link_response()
+    form = {"note_name": request.form.get("name", ""), "note_text": request.form.get("text", "")}
+    link_key = f"{letter.id}-{letter.share.generation}"
+    for bucket, key, limit, window, message in (
+            ("note-visitor", visitor_key(), app.config["NOTE_MINUTE_LIMIT"], 60, NOTE_BUSY_MINUTE),
+            ("note-link", link_key, app.config["NOTE_HOUR_LIMIT"], 3600, NOTE_BUSY_HOUR)):
+        if not ratelimit.allow(bucket, key, limit, window):
+            response = render_shared(token, letter, status=429, note_failed=message, **form)
+            response.headers["Retry-After"] = str(window)
+            return response
+    if notes.is_full(letter):
+        return render_shared(token, letter, status=400, note_failed=NOTE_FULL, **form)
+    name, body, errors = notes.validate(request.form.get("name"), request.form.get("text"))
+    if errors:
+        return render_shared(token, letter, status=400, note_errors=errors, **form)
+    try:
+        notes.add_note(letter, name, body)
+    except SQLAlchemyError as error:
+        db.session.rollback()
+        # The class name only: a database error repeats the values it was saving, which are the note and the name
+        app.logger.error("Could not save a note (%s)", type(error).__name__)
+        return render_shared(token, letter, status=500, note_failed=NOTE_NOT_SAVED, **form)
+    # Back to the notes with a marker in the address, not a flash message: a flash would set a cookie on a relative
+    response = redirect(url_for("shared_letter", token=token, added=1) + "#notes", code=303)
+    for header, value in shared_response("").headers.items():
+        if header in ("X-Robots-Tag", "Referrer-Policy", "Cache-Control"):
+            response.headers[header] = value
+    return response
 
 
 @app.route("/s/<token>/page/<int:page_id>")
@@ -331,16 +403,8 @@ def index():
         by_id = {letter["id"]: letter for letter in letters}
         letters = [{**by_id[letter_id], "snippet": snippet} for letter_id, snippet in matches if letter_id in by_id]
     return render_template("index.html", letters = letters, query = query, searched = matches is not None, has_letters = has_letters)
-@app.route("/details")
-@login_required
-def details():
-    letter_id = request.args.get('id', type=int)
-    if letter_id is None:
-        abort(404)
-    # Only the owner can open a letter; pages come from that letter, so they are owner-checked too
-    letter = db.session.execute(db.select(Letter).filter_by(id=letter_id, owner_id = session["user_id"])).scalars().first()
-    if letter is None:
-        abort(404)
+def render_details(letter, status=200, **extra):
+    """The details page. Used for a plain visit and for a note post or remove that has to show a message."""
     query = request.args.get("q", "").strip()
     # With a search, each page gets a read-only preview of its transcription with the matches highlighted
     previews = {page.id: search.highlight_terms(page.transcription, query) for page in letter.pages} if query else {}
@@ -348,9 +412,69 @@ def details():
     return render_template("details.html", letter = letter, pages = letter.pages, query = query, previews = previews,
                            uncertain_count = uncertain_count,
                            drafting_enabled = drafting.is_configured(), reviewed_message = drafting.REVIEWED_MESSAGE,
-                           just_uploaded = request.args.get("uploaded") == "1")
-    
-    
+                           just_uploaded = request.args.get("uploaded") == "1",
+                           notes = notes.list_notes(letter), username = session_username(), **extra), status
+
+
+def session_username():
+    user = db.session.get(User, session["user_id"])
+    return user.username if user else ""
+
+
+@app.route("/details")
+@login_required
+def details():
+    letter_id = request.args.get('id', type=int)
+    if letter_id is None:
+        abort(404)
+    # Only the owner can open a letter; pages come from that letter, so they are owner-checked too
+    return render_details(owned_letter_or_404(letter_id))
+
+
+NOTE_NOT_SAVED = "Not saved. Your note didn't go through. What you typed is still here. Try again in a moment."
+NOTE_NOT_REMOVED = "Not removed. Couldn't remove this note. It's still there. Try again."
+
+
+@app.route("/details/<int:letter_id>/notes", methods=["POST"])
+@login_required
+def owner_note(letter_id):
+    """The owner adds a note under their username. There is no name field: the name is never taken from the form."""
+    letter = owned_letter_or_404(letter_id)
+    name, body, errors = notes.validate(session_username()[:notes.NAME_LIMIT], request.form.get("text"))
+    errors.pop("name", None)
+    if errors:
+        return render_details(letter, status=400, note_text=request.form.get("text", ""), note_errors=errors)
+    try:
+        notes.add_note(letter, name, body)
+    except SQLAlchemyError as error:
+        db.session.rollback()
+        # The class name only: a database error repeats the values it was saving, which are the note and the name
+        app.logger.error("Could not save a note (%s)", type(error).__name__)
+        return render_details(letter, status=500, note_text=request.form.get("text", ""), note_failed=NOTE_NOT_SAVED)
+    flash("Note added.", "note")
+    return redirect(url_for("details", id=letter_id) + "#notes", code=303)
+
+
+@app.route("/notes/<int:note_id>/delete", methods=["POST"])
+@login_required
+def remove_note(note_id):
+    """The owner removes any note on their own letter. Other owners' notes look like missing ones."""
+    note = db.session.execute(
+        db.select(Note).join(Letter, Note.letter_id == Letter.id).where(Note.id == note_id, Letter.owner_id == session["user_id"])
+    ).scalars().first()
+    if note is None:
+        abort(404)
+    letter = note.letter
+    try:
+        notes.remove_note(note)
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.error("Could not remove a note", exc_info=True)
+        return render_details(db.session.get(Letter, letter.id), status=500, remove_failed_id=note_id, remove_failed_message=NOTE_NOT_REMOVED)
+    flash("Note removed.", "note")
+    return redirect(url_for("details", id=letter.id) + "#notes", code=303)
+
+
 @app.route("/upload", methods=["GET", "POST"])
 @login_required
 def upload():
