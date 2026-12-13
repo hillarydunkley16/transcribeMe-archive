@@ -75,7 +75,7 @@ def test_429_for_a_form_is_the_apology_page_with_retry_after(app, app_module):
     assert status == 429
     assert headers["Retry-After"] == "30"
     assert headers["Content-Type"].startswith("text/html")
-    assert "Too-many-requests" in body  # the apology page puts the message in its image address
+    assert "Too many requests" in body  # the apology page shows the message as text
 
 
 def test_429_for_a_fetch_is_json_with_retry_after(app, app_module):

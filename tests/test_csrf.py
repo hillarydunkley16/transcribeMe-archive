@@ -24,14 +24,14 @@ def test_token_never_expires_mid_session(app_module):
 def test_default_client_has_csrf_off(client):
     # Reaches the route's own validation instead of being stopped for a missing token
     response = client.post("/login", data={})
-    assert b"must-provide-username" in response.data
+    assert b"must provide username" in response.data
 
 
 def test_post_without_token_is_400_with_apology_page(csrf_client):
     response = csrf_client.post("/login", data={"username": "a", "password": "b"})
     assert response.status_code == 400
     assert response.mimetype == "text/html"
-    assert b"must-provide-username" not in response.data
+    assert b"must provide username" not in response.data
 
 
 def test_post_without_token_is_400_json_for_fetch(csrf_client):
@@ -44,7 +44,7 @@ def test_post_without_token_is_400_json_for_fetch(csrf_client):
 def test_post_with_valid_token_is_not_blocked(csrf_client, token):
     # Gets past the CSRF check and reaches the route's own validation
     response = csrf_client.post("/login", data={"csrf_token": token})
-    assert b"must-provide-username" in response.data
+    assert b"must provide username" in response.data
 
 
 # ---- T2: every HTML form carries the token -------------------------------------------------

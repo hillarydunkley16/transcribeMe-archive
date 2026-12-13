@@ -98,3 +98,73 @@ def test_pages_not_yet_moved_still_have_a_working_logout_button(client):
     html = client.get("/").get_data(as_text=True)
     assert re.search(r'<form action="/logout" method="post">', html)
     assert 'href="/logout"' not in html
+
+
+# ---- T2: apology page and Go back --------------------------------------------------------
+
+@pytest.fixture
+def apology_html(app, app_module):
+    def render_apology(message="must provide username", code=400, referrer=None):
+        headers = {"Referer": referrer} if referrer else {}
+        with app.test_request_context("/login", method="POST", headers=headers):
+            response = app_module.apology(message, code)
+            body, status = response
+            return body, status
+    return render_apology
+
+
+def test_apology_shows_the_message_as_text_with_go_back(apology_html):
+    html, status = apology_html("must provide username")
+    assert status == 400
+    assert "must provide username" in html
+    assert re.search(r'<a [^>]*href="[^"]+"[^>]*>Go back</a>', html)
+
+
+def test_apology_has_no_image_and_no_outside_requests(apology_html):
+    html, _ = apology_html()
+    assert "<img" not in html
+    assert "memegen" not in html and "imgur" not in html
+    assert not re.search(r'(?:src|href)="https?://', html)
+
+
+def test_apology_escapes_the_message(apology_html):
+    html, _ = apology_html("<script>alert(1)</script>")
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;" in html
+
+
+def test_apology_with_no_message_falls_back_to_a_generic_line(apology_html):
+    html, _ = apology_html("")
+    assert "Go back and try again" in html
+    assert ">Go back</a>" in html
+
+
+def test_apology_keeps_its_status_code(apology_html):
+    assert apology_html("x", 429)[1] == 429
+
+
+@pytest.mark.parametrize("referrer, expected", [
+    ("http://localhost/details?id=3", "/details?id=3"),   # same host: back where they were
+    ("http://localhost/upload", "/upload"),
+    (None, "/"),                                           # no referrer
+    ("", "/"),
+    ("http://evil.example/phish", "/"),                    # another host
+    ("http://localhost.evil.example/x", "/"),              # a host that only starts the same
+    ("//evil.example/x", "/"),                             # scheme-relative
+    ("javascript:alert(1)", "/"),
+    ("http://[::1", "/"),                                  # malformed
+    ("not a url at all", "/"),
+    ("http://user@evil.example/", "/"),
+])
+def test_back_target_only_goes_to_this_site(app, app_module, referrer, expected):
+    headers = {"Referer": referrer} if referrer is not None else {}
+    with app.test_request_context("/login", method="POST", headers=headers):
+        assert app_module.back_target() == expected
+
+
+def test_a_failed_login_shows_the_apology_with_a_working_go_back(client):
+    response = client.post("/login", data={}, headers={"Referer": "http://localhost/login"})
+    html = response.get_data(as_text=True)
+    assert response.status_code == 400
+    assert "must provide username" in html
+    assert 'href="/login"' in html

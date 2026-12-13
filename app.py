@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.exc import SQLAlchemyError
 from pypdf import PdfReader, PdfWriter
 import re
+from urllib.parse import urlsplit
 
 import shutil
 
@@ -585,29 +586,24 @@ def register():
         return render_template("register.html")
 
 
+def back_target():
+    """Where "Go back" leads: the page the visitor came from if it is on this site, else the index.
+
+    Only a path and query are returned, never a full address, so it cannot send anyone to another site.
+    """
+    try:
+        parts = urlsplit(request.referrer or "")
+        same_site = parts.scheme in ("http", "https") and parts.netloc == request.host and parts.username is None
+    except ValueError:  # a malformed address, such as an unclosed [ in the host
+        return "/"
+    if not same_site or not parts.path.startswith("/") or parts.path.startswith("//"):
+        return "/"
+    return parts.path + ("?" + parts.query if parts.query else "")
+
+
 def apology(message, code=400):
-    """Render message as an apology to user."""
-
-    def escape(s):
-        """
-        Escape special characters.
-
-        https://github.com/jacebrowning/memegen#special-characters
-        """
-        for old, new in [
-            ("-", "--"),
-            (" ", "-"),
-            ("_", "__"),
-            ("?", "~q"),
-            ("%", "~p"),
-            ("#", "~h"),
-            ("/", "~s"),
-            ('"', "''"),
-        ]:
-            s = s.replace(old, new)
-        return s
-
-    return render_template("apology.html", top=code, bottom=escape(message)), code
+    """Show the message as plain text with a way back."""
+    return render_template("apology.html", message=message, back=back_target()), code
 
 
 @app.route("/delete/<int:letter_id>", methods = ['POST'])
