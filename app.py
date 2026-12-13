@@ -13,10 +13,11 @@ import re
 
 from werkzeug.utils import secure_filename
 from werkzeug.exceptions import RequestEntityTooLarge
+from flask_wtf.csrf import CSRFError
 from dotenv import load_dotenv
 from config import cookie_settings, database_uri, is_production, secret_key
 import storage
-from extensions import db
+from extensions import csrf, db
 from sqlalchemy import func, or_, text, update
 from pathlib import Path
 import uuid
@@ -37,7 +38,11 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.config["SQLALCHEMY_DATABASE_URI"] = database_uri(os.environ.get("DATABASE_URL"))
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['UPLOAD_FOLDER'] = storage.local_root()
+# CSRF tokens are signed with SECRET_KEY (set above). A letter page can stay open for hours while someone
+# types, so a token must not time out mid-session
+app.config["WTF_CSRF_TIME_LIMIT"] = None
 db.init_app(app)
+csrf.init_app(app)
 ALLOWED_EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg"]
 # The first bytes every real file of that type starts with, used to reject renamed files
 IMAGE_SIGNATURES = {
@@ -47,7 +52,7 @@ IMAGE_SIGNATURES = {
 }
 # Reject request bodies over 25 MB (Flask raises RequestEntityTooLarge, handled below)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
-from models import Letter, User, Page, Tag  # noqa: E402
+from models import Letter, User, Page, Tag, RateHit  # noqa: E402
 import search  # noqa: E402
 import drafting  # noqa: E402
 import pairing  # noqa: E402
@@ -74,6 +79,31 @@ def file_too_large(error):
                               error_message="Those photos are too large. The limit is 25 MB in total, so send fewer photos at a time.")
     return render_template("upload.html", error_message="That file is too large. The limit is 25 MB.",
                            direct_upload=storage.direct_uploads_enabled()), 413
+
+CSRF_MESSAGE = "Your session expired. Reload the page and try again."
+
+
+@app.errorhandler(CSRFError)
+def csrf_failed(error):
+    """A form or fetch arrived without a valid token: JSON for fetch calls, the apology page for forms."""
+    if request.accept_mimetypes.best == "application/json" or request.is_json:
+        return jsonify(error=CSRF_MESSAGE), 400
+    return apology(CSRF_MESSAGE)
+
+
+TOO_MANY_MESSAGE = "Too many requests. Wait a minute and try again."
+
+
+def too_many_requests(retry_after=60):
+    """A limited request: 429 with Retry-After. JSON for fetch calls, the apology page for forms."""
+    if request.accept_mimetypes.best == "application/json" or request.is_json:
+        response = jsonify(error=TOO_MANY_MESSAGE)
+        response.status_code = 429
+    else:
+        response = make_response(*apology(TOO_MANY_MESSAGE, 429))
+    response.headers["Retry-After"] = str(retry_after)
+    return response
+
 
 app.add_template_filter(search.highlight_markup, "highlight")
 
@@ -269,6 +299,7 @@ PHONE_UPLOAD_KEY = re.compile(r"tmp/m/([0-9a-f]{16})/([0-9a-f]{8}-[0-9a-f]{4}-[0
 
 
 @app.route("/m/<token>/direct", methods=["POST"])
+@csrf.exempt  # the phone has no session to hold a token; the one-time URL is the credential
 def phone_upload_direct(token):
     """The phone has uploaded its photos to temporary Blob storage. The pairing token is its credential."""
     body = request.get_json(silent=True)
@@ -332,6 +363,7 @@ def pair_status(token):
 
 
 @app.route("/m/<token>", methods=["GET", "POST"])
+@csrf.exempt  # the phone has no session to hold a token; the one-time URL is the credential
 def phone_upload(token):
     """The phone's page. No login: the unguessable one-time token in the URL is the credential."""
     if request.method == "GET":

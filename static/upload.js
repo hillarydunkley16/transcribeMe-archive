@@ -50,7 +50,10 @@
       say("Saving your letter…");
       const response = await fetch("/upload/direct", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": document.querySelector('meta[name="csrf-token"]').content,
+        },
         body: JSON.stringify({
           pathnames,
           sender: form.elements.sender.value,

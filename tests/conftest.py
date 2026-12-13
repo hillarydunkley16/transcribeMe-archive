@@ -81,6 +81,7 @@ def app(app_module):
     import schema
     flask_app = app_module.app
     flask_app.config["TESTING"] = True
+    flask_app.config["WTF_CSRF_ENABLED"] = False  # most tests post without a token; csrf_client turns it on
     with flask_app.app_context():
         app_module.db.drop_all()
         schema.init_db()
@@ -93,6 +94,14 @@ def app(app_module):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def csrf_client(app):
+    """A client with CSRF checking on, as in production."""
+    app.config["WTF_CSRF_ENABLED"] = True
+    yield app.test_client()
+    app.config["WTF_CSRF_ENABLED"] = False
 
 
 @pytest.fixture
