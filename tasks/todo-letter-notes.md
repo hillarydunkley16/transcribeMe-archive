@@ -2,7 +2,7 @@
 
 See `tasks/plan-letter-notes.md`. Copy: `JOURNEY.md` screen 10 and flows F2, F3 and F4.
 
-- [ ] T1: Note table, validation and cascade
+- [x] T1: Note table, validation and cascade
   - Acceptance: `Note` model and `Letter.notes` with delete cascade; `notes.validate` enforces name 1 to 80 and note 1 to 1,000 characters (characters, not bytes) with the exact messages from `JOURNEY.md`; `add_note`, `list_notes` (oldest first) and `remove_note`; deleting a letter deletes its notes; turning a link off keeps them; `scripts/init_db.py` creates the table
   - Verify: `.venv/bin/python -m pytest tests/test_notes.py -v` (empty, whitespace, 1,000 and 1,001, multi-byte, name 80 and 81, line breaks kept)
   - Files: `models.py`, `notes.py`, `scripts/init_db.py`, `tests/test_notes.py`

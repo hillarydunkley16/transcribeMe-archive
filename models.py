@@ -30,6 +30,8 @@ class Letter(db.Model):
     __table_args__ = (db.Index("ix_letters_search_vector", "search_vector", postgresql_using="gin"),)
     # The letter's share link, if it ever had one. Deleting the letter deletes the row (see sharing.py).
     share = db.relationship("ShareLink", back_populates="letter", uselist=False, cascade="all, delete-orphan")
+    # Notes left on the letter by relatives and the owner. Deleting the letter deletes them; turning the link off keeps them.
+    notes = db.relationship("Note", back_populates="letter", cascade="all, delete-orphan", order_by="Note.created_at, Note.id")
 
 
 class Page(db.Model):
@@ -81,3 +83,14 @@ class ShareLink(db.Model):
     created_at = db.Column(db.Integer, nullable=False)  # seconds since 1970, as in pairings
     turned_off_at = db.Column(db.Integer)
     letter = db.relationship("Letter", back_populates="share")
+
+
+class Note(db.Model):
+    """One note on a letter. The name is whatever the writer typed: it is not checked and not an account."""
+    __tablename__ = "notes"
+    id = db.Column(db.Integer, primary_key=True)
+    letter_id = db.Column(db.Integer, db.ForeignKey("letters.id"), nullable=False, index=True)
+    author_name = db.Column(db.Text, nullable=False)
+    text = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.Integer, nullable=False)  # seconds since 1970, as in pairings
+    letter = db.relationship("Letter", back_populates="notes")
