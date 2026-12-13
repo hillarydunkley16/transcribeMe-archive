@@ -533,3 +533,47 @@ def test_phone_panel_has_the_journey_states_and_no_inline_style(client):
     js = open("static/pair.js").read()
     assert "Can't check for photos. Make a new code." in js
     assert "Waiting for photos" in js
+
+
+# ---------- Phone capture and message pages (T7) ----------
+
+def phone_token(client):
+    login(client)
+    token = client.post("/pair").get_json()["url"].rsplit("/m/", 1)[1]
+    client.post("/logout")
+    return token
+
+
+def test_phone_capture_page_is_on_the_bare_shell_with_the_capture_variant(client):
+    token = phone_token(client)
+    html = client.get(f"/m/{token}").get_data(as_text=True)
+    assert "css/tokens.css" in html and "css/components.css" in html
+    assert re.search(r'<main[^>]*class="[^"]*\bcapture\b', html)
+    assert "<style" not in html and "style=" not in html
+    assert 'class="nav' not in html and "Log Out" not in html and "csrf" not in html.lower()
+    assert 'name="referrer" content="no-referrer"' in html
+
+
+def test_phone_file_button_is_a_labelled_keyboard_focusable_input(client):
+    token = phone_token(client)
+    html = client.get(f"/m/{token}").get_data(as_text=True)
+    assert re.search(r'<label[^>]*class="[^"]*file-btn[^"]*"[^>]*>[^<]*Take photos', html)
+    tag = re.search(r'<input[^>]*type="file"[^>]*>', html).group(0)
+    assert 'capture="environment"' in tag and "multiple" in tag
+    assert "hidden" not in tag and "display:none" not in tag and 'tabindex="-1"' not in tag
+    assert 'id="send"' in html and 'role="status"' in html
+
+
+def test_phone_error_is_an_alert_and_the_sent_page_is_plain(client):
+    token = phone_token(client)
+    html = client.post(f"/m/{token}", data={}, content_type="multipart/form-data").get_data(as_text=True)
+    assert 'role="alert"' in html and "Choose at least one file" in html
+
+
+def test_expired_link_page_says_how_to_get_a_new_code(client):
+    response = client.get("/m/not-a-real-token")
+    html = response.get_data(as_text=True)
+    assert response.status_code == 404
+    assert "Generate a new code on your computer" in html
+    assert re.search(r'<main[^>]*class="[^"]*\bcapture\b', html)
+    assert "<style" not in html
