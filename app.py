@@ -53,6 +53,7 @@ IMAGE_SIGNATURES = {
 # Reject request bodies over 25 MB (Flask raises RequestEntityTooLarge, handled below)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
 from models import Letter, User, Page, Tag, RateHit  # noqa: E402
+import flags  # noqa: E402
 import search  # noqa: E402
 import drafting  # noqa: E402
 import pairing  # noqa: E402
@@ -108,6 +109,7 @@ with app.app_context():
     search.init_search_index()
 
 app.add_template_filter(search.highlight_markup, "highlight")
+app.add_template_filter(flags.render, "flagged")
 
 def login_required(f):
     """

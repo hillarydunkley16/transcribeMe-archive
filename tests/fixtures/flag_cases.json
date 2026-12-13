@@ -1,0 +1,195 @@
+[
+ {
+  "name": "no flags",
+  "text": "Dear Martha, hello.",
+  "flags": [],
+  "rendered": "Dear Martha, hello."
+ },
+ {
+  "name": "one flag",
+  "text": "Dear [Martha?], hello.",
+  "flags": [
+   {
+    "text": "[Martha?]",
+    "word": "Martha",
+    "kind": "guess"
+   }
+  ],
+  "rendered": "Dear <span class=\"flag\">Martha</span>, hello."
+ },
+ {
+  "name": "several on a line",
+  "text": "[Dear?] [Martha?] and [Bo?]",
+  "flags": [
+   {
+    "text": "[Dear?]",
+    "word": "Dear",
+    "kind": "guess"
+   },
+   {
+    "text": "[Martha?]",
+    "word": "Martha",
+    "kind": "guess"
+   },
+   {
+    "text": "[Bo?]",
+    "word": "Bo",
+    "kind": "guess"
+   }
+  ],
+  "rendered": "<span class=\"flag\">Dear</span> <span class=\"flag\">Martha</span> and <span class=\"flag\">Bo</span>"
+ },
+ {
+  "name": "adjacent flags",
+  "text": "[a?][b?]",
+  "flags": [
+   {
+    "text": "[a?]",
+    "word": "a",
+    "kind": "guess"
+   },
+   {
+    "text": "[b?]",
+    "word": "b",
+    "kind": "guess"
+   }
+  ],
+  "rendered": "<span class=\"flag\">a</span><span class=\"flag\">b</span>"
+ },
+ {
+  "name": "multi-word flag",
+  "text": "Dear [dear Martha?] x",
+  "flags": [
+   {
+    "text": "[dear Martha?]",
+    "word": "dear Martha",
+    "kind": "guess"
+   }
+  ],
+  "rendered": "Dear <span class=\"flag\">dear Martha</span> x"
+ },
+ {
+  "name": "illegible keeps brackets",
+  "text": "The [illegible] farm",
+  "flags": [
+   {
+    "text": "[illegible]",
+    "word": "[illegible]",
+    "kind": "illegible"
+   }
+  ],
+  "rendered": "The <span class=\"flag\">[illegible]</span> farm"
+ },
+ {
+  "name": "guess and illegible together",
+  "text": "[Ann?] met [illegible].",
+  "flags": [
+   {
+    "text": "[Ann?]",
+    "word": "Ann",
+    "kind": "guess"
+   },
+   {
+    "text": "[illegible]",
+    "word": "[illegible]",
+    "kind": "illegible"
+   }
+  ],
+  "rendered": "<span class=\"flag\">Ann</span> met <span class=\"flag\">[illegible]</span>."
+ },
+ {
+  "name": "unclosed guess",
+  "text": "Dear [Martha? hello",
+  "flags": [],
+  "rendered": "Dear [Martha? hello"
+ },
+ {
+  "name": "brackets without a question mark",
+  "text": "Dear [Martha] hello",
+  "flags": [],
+  "rendered": "Dear [Martha] hello"
+ },
+ {
+  "name": "nested brackets are not a flag",
+  "text": "[[Martha?]]",
+  "flags": [
+   {
+    "text": "[Martha?]",
+    "word": "Martha",
+    "kind": "guess"
+   }
+  ],
+  "rendered": "[<span class=\"flag\">Martha</span>]"
+ },
+ {
+  "name": "marker across a line break",
+  "text": "[Mar\ntha?]",
+  "flags": [],
+  "rendered": "[Mar\ntha?]"
+ },
+ {
+  "name": "empty marker",
+  "text": "[?]",
+  "flags": [],
+  "rendered": "[?]"
+ },
+ {
+  "name": "empty text",
+  "text": "",
+  "flags": [],
+  "rendered": ""
+ },
+ {
+  "name": "None text",
+  "text": null,
+  "flags": [],
+  "rendered": ""
+ },
+ {
+  "name": "crossed-out word beside a flag",
+  "text": "~~old~~ [new?]",
+  "flags": [
+   {
+    "text": "[new?]",
+    "word": "new",
+    "kind": "guess"
+   }
+  ],
+  "rendered": "~~old~~ <span class=\"flag\">new</span>"
+ },
+ {
+  "name": "illegible is exact",
+  "text": "[Illegible] [illegible ]",
+  "flags": [],
+  "rendered": "[Illegible] [illegible ]"
+ },
+ {
+  "name": "question mark inside the word",
+  "text": "[really?!?]",
+  "flags": [
+   {
+    "text": "[really?!?]",
+    "word": "really?!",
+    "kind": "guess"
+   }
+  ],
+  "rendered": "<span class=\"flag\">really?!</span>"
+ },
+ {
+  "name": "line break outside a flag is kept",
+  "text": "a [b?]\nc [d?]",
+  "flags": [
+   {
+    "text": "[b?]",
+    "word": "b",
+    "kind": "guess"
+   },
+   {
+    "text": "[d?]",
+    "word": "d",
+    "kind": "guess"
+   }
+  ],
+  "rendered": "a <span class=\"flag\">b</span>\nc <span class=\"flag\">d</span>"
+ }
+]
