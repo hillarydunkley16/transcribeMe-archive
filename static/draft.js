@@ -24,7 +24,7 @@ document.addEventListener("DOMContentLoaded", function () {
             try {
                 const response = await fetch("/draft", {
                     method: "POST",
-                    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                    headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRFToken": document.querySelector('meta[name="csrf-token"]').content },
                     body: JSON.stringify({ page: pageId })
                 });
                 const result = await response.json().catch(function () { return {}; });

@@ -12,12 +12,17 @@ from pathlib import Path
 import anthropic
 from dotenv import load_dotenv
 
+import storage
+
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 DEFAULT_MODEL = "claude-sonnet-5-5"
 MAX_FILE_BYTES = 5 * 1024 * 1024  # the API's limit for one image
 MAX_OUTPUT_TOKENS = 4096
-TIMEOUT_SECONDS = 60
+# One try plus one retry must finish inside the 120 s Vercel allows (vercel.json), so a slow Claude call
+# ends with our own message instead of a Vercel timeout page. tests/test_drafting.py checks the sum.
+TIMEOUT_SECONDS = 50
+MAX_RETRIES = 1
 
 REVIEWED_MESSAGE = "This letter is marked reviewed. Change it back to draft to generate a draft."
 NOT_EMPTY_MESSAGE = "This page already has text. Clear the box first if you want a new draft."
@@ -59,16 +64,14 @@ def model_name():
     return os.environ.get("CLAUDE_DRAFT_MODEL", "").strip() or DEFAULT_MODEL
 
 
-def build_request(file_path, model):
-    """The keyword arguments for messages.create for one page file."""
+def build_request(scan_key, model):
+    """The keyword arguments for messages.create for one page's scan (a storage key)."""
     try:
-        size = os.path.getsize(file_path)
-    except OSError:
+        data = storage.read_scan(scan_key)
+    except storage.ScanNotFound:
         raise DraftError("The scan for this page could not be found.", 404)
-    if size > MAX_FILE_BYTES:
+    if len(data) > MAX_FILE_BYTES:
         raise DraftError(TOO_LARGE_MESSAGE, 422)
-    with open(file_path, "rb") as f:
-        data = f.read()
 
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         block_type, media_type = "image", "image/png"
@@ -93,7 +96,7 @@ def build_request(file_path, model):
 def call_claude(request):
     """Send one request and return the API's message. The only place that touches the network."""
     client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"),
-                                 timeout=TIMEOUT_SECONDS, max_retries=2)
+                                 timeout=TIMEOUT_SECONDS, max_retries=MAX_RETRIES)
     return client.messages.create(**request)
 
 
@@ -104,11 +107,11 @@ def extract_transcription(reply):
     return (blocks[-1] if blocks else reply).strip()
 
 
-def draft_with_usage(file_path, model):
+def draft_with_usage(scan_key, model):
     """Return (transcription, token usage) for the page file, or raise DraftError."""
     if not is_configured():
         raise DraftError(NOT_CONFIGURED_MESSAGE, 503)
-    request = build_request(file_path, model)
+    request = build_request(scan_key, model)
     try:
         message = call_claude(request)
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
@@ -128,6 +131,6 @@ def draft_with_usage(file_path, model):
                   "output_tokens": getattr(usage, "output_tokens", None)}
 
 
-def draft_page(file_path, model):
-    """Return Claude's transcription of the page file, or raise DraftError."""
-    return draft_with_usage(file_path, model)[0]
+def draft_page(scan_key, model):
+    """Return Claude's transcription of the page's scan, or raise DraftError."""
+    return draft_with_usage(scan_key, model)[0]

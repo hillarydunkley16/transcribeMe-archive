@@ -20,10 +20,11 @@
     {% if error_message %}
     <p class="error" role="alert">{{ error_message }}</p>
     {% endif %}
-    <form id="form" method="post" action="{{ url_for('phone_upload', token=token) }}" enctype="multipart/form-data">
+    <form id="form" method="post" action="{{ url_for('phone_upload', token=token) }}" enctype="multipart/form-data"{% if direct_upload %} data-direct-upload="1" data-token="{{ token }}"{% endif %}>
         <input id="camera" type="file" name="file" accept="image/*" capture="environment" multiple>
         <p id="count" aria-live="polite"></p>
         <button id="send" type="submit">Send</button>
+        <p id="uploadStatus" role="status"></p>
     </form>
     <script>
         // A camera input takes one shot at a time, so keep every shot and send them all together.
@@ -31,6 +32,7 @@
         const count = document.getElementById('count');
         const send = document.getElementById('send');
         const shots = new DataTransfer();
+        window.letterShots = shots; // phone-upload.js sends these straight to storage when it is switched on
         function show() {
             count.textContent = shots.files.length + (shots.files.length === 1 ? ' photo ready' : ' photos ready') + '. Take the next page, or tap Send.';
             send.disabled = shots.files.length === 0;
@@ -42,5 +44,9 @@
         });
         document.getElementById('form').addEventListener('submit', () => { camera.files = shots.files; });
     </script>
+    {% if direct_upload %}
+    <script src="{{ url_for('static', filename='vendor/blob-client.js') }}"></script>
+    <script src="{{ url_for('static', filename='phone-upload.js') }}"></script>
+    {% endif %}
 </body>
 </html>

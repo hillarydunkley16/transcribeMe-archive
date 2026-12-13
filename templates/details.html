@@ -11,9 +11,13 @@
 {% if drafting_enabled %}<script src="{{ url_for('static', filename='draft.js') }}" defer></script>{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='index.css') }}">
 
+{% if just_uploaded %}
+    <p class="text-muted">Letter uploaded. <a href="/upload">Upload another letter</a></p>
+{% endif %}
 {% if pages%}
 <!-- make a page to dynamically view a given letter and update the transcription -->
     <form action = "/submit" method = "post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div id="tags_container" data-tags='{{ letter.tags | map(attribute="name") | list | tojson }}'></div>
     <input name = "id" value = "{{letter.id}}" type = "hidden" />
     <div class="row mb-3">
@@ -77,21 +81,4 @@
     {% if error_message %}
     <p>{{ error_message }}</p>
     {% endif %}
-    <!-- <script>
-        const input = document.createElement('input');
-        input.placeholder = 'Type to add...';
-        const list = document.createElement('ul');
-        
-        input.addEventListener('keydown', e => {
-          if (e.key === 'Enter' && input.value.trim()) {
-            e.preventDefault();
-            const li = document.createElement('li');
-            li.textContent = input.value.trim(); // new user entry
-            list.appendChild(li);
-            input.value = '';
-          }
-        });
-        
-        document.getElementById('container').append(input, list);
-        </script> -->
 {% endblock %}

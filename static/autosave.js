@@ -66,7 +66,8 @@ async function autoSaveDescription(inputevent){
             method: 'POST', 
             headers: {
                 'Content-Type': 'application/json',
-                'Accept': 'application/json'
+                'Accept': 'application/json',
+                'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content
             },
             body: JSON.stringify({ page: inputevent.target.name, transcription:  inputevent.target.value})
         })

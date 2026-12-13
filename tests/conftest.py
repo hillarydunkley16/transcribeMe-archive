@@ -1,59 +1,90 @@
 import io
 import os
 import shutil
-import sqlite3
 import sys
 
 import pytest
+from dotenv import load_dotenv
 from pypdf import PdfWriter
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REAL_DB = os.path.join(PROJECT_ROOT, "transcribe.db")
+# TEST_DATABASE_URL (and the real DATABASE_URL, which it is checked against) can live in .env.
+# Variables already in the environment win.
+load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
 REAL_UPLOADS = os.path.join(PROJECT_ROOT, "uploads")
 
 
-def _real_data_snapshot():
-    """Letter count in the real database and the list of real upload folders (read-only)."""
-    letters = None
-    if os.path.exists(REAL_DB):
-        with sqlite3.connect(f"file:{REAL_DB}?mode=ro", uri=True) as conn:
-            letters = conn.execute("SELECT COUNT(*) FROM letters").fetchone()[0]
-    uploads = sorted(os.listdir(REAL_UPLOADS)) if os.path.isdir(REAL_UPLOADS) else []
-    return letters, uploads
+def _real_uploads_snapshot():
+    """The list of real upload folders (read-only)."""
+    return sorted(os.listdir(REAL_UPLOADS)) if os.path.isdir(REAL_UPLOADS) else []
+
+
+def _test_database_url():
+    """TEST_DATABASE_URL, checked so the tests can never wipe a real database.
+    The tests drop and recreate every table, so this must be a throwaway database."""
+    url = os.environ.get("TEST_DATABASE_URL", "").strip()
+    if not url:
+        pytest.exit("TEST_DATABASE_URL is not set. Point it at a throwaway Postgres database whose name "
+                    "contains 'test', for example postgresql://user@localhost:5432/letter_archive_test.",
+                    returncode=2)
+    if url == os.environ.get("DATABASE_URL", "").strip():
+        pytest.exit("TEST_DATABASE_URL is the same as DATABASE_URL. The tests wipe their database, "
+                    "so use a separate one.", returncode=2)
+    database_name = url.split("?")[0].rsplit("/", 1)[-1]
+    if "test" not in database_name.lower():
+        pytest.exit(f"The test database is called '{database_name}'. Its name must contain 'test', "
+                    "because the tests wipe it.", returncode=2)
+    return url
+
+
+def _empty_the_test_database(url):
+    """Start every test session from nothing, so tables left by an older version of the schema can't linger.
+    (schema.init_db never rewrites a table that already exists, and there are no migrations.)
+    Only ever called with the URL that _test_database_url has checked."""
+    from sqlalchemy import create_engine, text
+    from config import database_uri
+    sys.path.insert(0, PROJECT_ROOT)
+    engine = create_engine(database_uri(url))
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+    engine.dispose()
 
 
 @pytest.fixture(scope="session")
 def app_module(tmp_path_factory):
-    """Import app.py once, pointed at temporary database, upload and session folders."""
-    before = _real_data_snapshot()
+    """Import app.py once, pointed at the test database and temporary upload and session folders."""
+    before = _real_uploads_snapshot()
 
     base = tmp_path_factory.mktemp("letter_archive")
-    os.environ["LETTER_ARCHIVE_DB"] = str(base / "test.db")
+    # Set before the import so a DATABASE_URL in .env cannot win
+    os.environ["DATABASE_URL"] = _test_database_url()
+    _empty_the_test_database(os.environ["DATABASE_URL"])
     os.environ["LETTER_ARCHIVE_UPLOADS"] = str(base / "uploads")
-    os.environ["LETTER_ARCHIVE_SESSION_DIR"] = str(base / "sessions")
+    os.environ["SECRET_KEY"] = "test-secret-key-not-for-real-use"
     os.makedirs(base / "uploads")
     sys.path.insert(0, PROJECT_ROOT)
     import app as module
 
     # Refuse to run if anything still points at real data
     assert module.app.config["UPLOAD_FOLDER"].startswith(str(base))
-    assert str(base) in module.app.config["SQLALCHEMY_DATABASE_URI"]
+    assert module.app.config["SQLALCHEMY_DATABASE_URI"] == module.database_uri(os.environ["TEST_DATABASE_URL"])
 
     yield module
 
-    assert _real_data_snapshot() == before, "the test run changed the real database or uploads folder"
+    assert _real_uploads_snapshot() == before, "the test run changed the real uploads folder"
 
 
 @pytest.fixture
 def app(app_module):
     """A fresh, empty database and upload folder for every test."""
+    import schema
     flask_app = app_module.app
     flask_app.config["TESTING"] = True
+    flask_app.config["WTF_CSRF_ENABLED"] = False  # most tests post without a token; csrf_client turns it on
     with flask_app.app_context():
         app_module.db.drop_all()
-        app_module.db.session.execute(app_module.text("DROP TABLE IF EXISTS letters_fts"))
-        app_module.db.create_all()
-        app_module.search.init_search_index()
+        schema.init_db()
     upload_folder = flask_app.config["UPLOAD_FOLDER"]
     shutil.rmtree(upload_folder, ignore_errors=True)
     os.makedirs(upload_folder)
@@ -63,6 +94,14 @@ def app(app_module):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def csrf_client(app):
+    """A client with CSRF checking on, as in production."""
+    app.config["WTF_CSRF_ENABLED"] = True
+    yield app.test_client()
+    app.config["WTF_CSRF_ENABLED"] = False
 
 
 @pytest.fixture

@@ -49,9 +49,14 @@ def alice(client):
 
 # ---- pure functions ----
 
-def test_build_match_query_quotes_words_and_makes_each_a_prefix():
+def test_build_match_query_makes_each_word_a_prefix_and_requires_all():
     import search
-    assert search.build_match_query("dear garden") == '"dear"* AND "garden"*'
+    assert search.build_match_query("dear garden") == "dear:* & garden:*"
+
+
+def test_build_match_query_keeps_only_letters_and_digits_so_no_query_syntax_gets_through():
+    import search
+    assert search.build_match_query("dear!&|() garden:* <-> 'x'") == "dear:* & garden:* & x:*"
 
 
 @pytest.mark.parametrize("raw", ["", "   ", None, '"', "*", "-", "()", ":::"])
@@ -220,7 +225,7 @@ def test_submit_reindexes_text_and_tags(alice, models):
 def test_upload_makes_letter_searchable_by_sender_and_filename(alice):
     data = {"file": [(io.BytesIO(PNG_BYTES), "postcard.png")], "sender": "Winifred", "recipient": "Sam",
             "date": "1900-01-01"}
-    assert alice.post("/upload", data=data, content_type="multipart/form-data").status_code == 200
+    assert alice.post("/upload", data=data, content_type="multipart/form-data").status_code == 302
     assert "postcard.png" in found(alice, "winifred")
     assert "postcard.png" in found(alice, "postcard")
 
@@ -233,12 +238,12 @@ def test_deleted_letter_disappears_from_results(alice, models):
 
 
 def test_existing_letters_are_indexed_on_first_start(alice, models):
-    """Letters that exist before the FTS table does get indexed by init_search_index."""
+    """Letters saved before search existed (no search text yet) get indexed by init_search_index."""
     import search
     from sqlalchemy import text
     make_letter(models, "alice", "garden", filename="old.png")
     with models.app.app_context():
-        models.db.session.execute(text("DROP TABLE letters_fts"))
+        models.db.session.execute(text("UPDATE letters SET search_text = NULL"))
         models.db.session.commit()
         search.init_search_index()
     assert "old.png" in found(alice, "garden")
