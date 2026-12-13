@@ -121,3 +121,13 @@ def test_owner_templates_untouched():
     layout = read("templates", "layout.html")
     assert "bootstrap" in layout.lower()
     assert "css/tokens.css" not in layout
+
+
+def test_standalone_sheet_links_have_a_touch_target():
+    """Text links outside .nav carry .link-action so they meet --size-touch."""
+    css = read("static", "css", "components.css")
+    assert re.search(r"\.link-action\s*\{[^}]*min-height:\s*var\(--size-touch\)", css)
+    sheet = read("docs", "component-sheet.html")
+    for text in ("All letters", "Open page larger"):
+        for m in re.finditer(r"<a ([^>]*)>" + text + "</a>", sheet):
+            assert "link-action" in m.group(1)

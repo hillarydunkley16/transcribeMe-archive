@@ -16,6 +16,7 @@ h1, h2, h3, p { margin: 0; }
   outline-offset: var(--focus-offset);
 }
 a { color: var(--link); text-decoration: underline; text-decoration-thickness: var(--rule-hair); text-underline-offset: var(--space-1); }
+.link-action { display: inline-flex; align-items: center; min-height: var(--size-touch); }
 @media (hover: hover) { a:is(:hover, .is-hover) { color: var(--link-hover); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
