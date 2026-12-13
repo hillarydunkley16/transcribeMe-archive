@@ -81,3 +81,14 @@
 .phone-upload > * + * { margin-block-start: var(--space-3); }
 .phone-upload__qr { max-width: 14rem; }
 .phone-upload__qr svg { display: block; width: 100%; height: auto; }
+
+/* Words to check */
+#words-to-check { max-width: var(--size-form); }
+#words-to-check > * + * { margin-block-start: var(--space-3); }
+.words-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.words-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.words-list__word {
+  min-height: var(--size-touch); min-width: var(--size-touch); padding: 0 var(--space-2);
+  background: none; border: 0; font: var(--weight-regular) var(--text-reading)/var(--leading-ui) var(--font-serif);
+}
+.words-list .status { margin-inline-end: auto; }

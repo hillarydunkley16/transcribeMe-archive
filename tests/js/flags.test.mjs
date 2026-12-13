@@ -6,7 +6,7 @@ import vm from "node:vm";
 // Same loading trick as confirm.test.mjs: a fake `module`, because a parent package.json may say "type": "module".
 const sandbox = { module: { exports: {} } };
 vm.runInNewContext(readFileSync(new URL("../../static/flags.js", import.meta.url), "utf8"), sandbox);
-const { findFlags: rawFind, countFlags, markChecked, nextFlag, listModel } = sandbox.module.exports;
+const { findFlags: rawFind, countFlags, markChecked, nextFlag, listModel, countText, checkedMessage } = sandbox.module.exports;
 // Arrays made inside the vm have another Array prototype, which strict deepEqual rejects; copy them across.
 const findFlags = (text) => Array.from(rawFind(text));
 
@@ -93,4 +93,16 @@ test("listModel with exactly 10 or none has no Show all", () => {
 test("the count drops after a word is marked checked", () => {
   const text = "[a?] [b?]";
   assert.equal(countFlags(markChecked(text, findFlags(text)[0])), 1);
+});
+
+test("countText says how many uncertain words, in the singular for one, and nothing for none", () => {
+  assert.equal(countText(0), "");
+  assert.equal(countText(1), "1 uncertain word.");
+  assert.equal(countText(12), "12 uncertain words.");
+});
+
+test("checkedMessage says a word was checked and how many are left", () => {
+  assert.equal(checkedMessage(3), "Word checked. 3 uncertain words left.");
+  assert.equal(checkedMessage(1), "Word checked. 1 uncertain word left.");
+  assert.equal(checkedMessage(0), "Word checked. No uncertain words left.");
 });

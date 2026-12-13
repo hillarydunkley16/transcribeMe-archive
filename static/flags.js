@@ -63,7 +63,167 @@
     return { items: all.slice(0, shown), total: all.length, showAll: all.length > shown };
   }
 
-  const api = { findFlags, countFlags, markChecked, nextFlag, listModel };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else window.UncertainWords = api;
+  // The count as the orientation line words it ("" when there are none), and the line said after Mark checked.
+  function countText(n) {
+    if (n === 0) return "";
+    return n + (n === 1 ? " uncertain word." : " uncertain words.");
+  }
+
+  function checkedMessage(n) {
+    if (n === 0) return "Word checked. No uncertain words left.";
+    return "Word checked. " + n + (n === 1 ? " uncertain word left." : " uncertain words left.");
+  }
+
+  const api = { findFlags, countFlags, markChecked, nextFlag, listModel, countText, checkedMessage };
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+    return;
+  }
+  window.UncertainWords = api;
+
+  // ---- The page: the Words to check list, Mark checked and Next uncertain word (details page only) ----
+
+  let mount = document.getElementById("words-to-check");   // the page leaves it out when there are no flags
+  const form = document.querySelector(".details-form");
+  if (!form) return;
+
+  const areas = Array.from(form.querySelectorAll("textarea"));
+  const countSpan = document.getElementById("uncertain-count");
+  const actions = document.getElementById("orientation-actions");
+  let showAll = false;
+
+  const texts = () => areas.map((area) => area.value);
+
+  // Bring a range of the textarea into view and select it. A textarea has no "scroll to this text", so measure
+  // how tall the text before the range is (swap the value for a moment) and scroll to that.
+  function reveal(area, start, end) {
+    const full = area.value;
+    area.value = full.slice(0, end);
+    const top = area.scrollHeight;
+    area.value = full;
+    area.focus({ preventScroll: true });
+    area.setSelectionRange(start, end);
+    area.scrollTop = Math.max(0, top - area.clientHeight / 2);
+    area.scrollIntoView({ block: "nearest" });
+  }
+
+  function select(page, flag) {
+    reveal(areas[page], flag.start, flag.end);
+  }
+
+  function markChecked_(page, flag) {
+    const area = areas[page];
+    const changed = markChecked(area.value, flag);
+    if (changed === null) return;
+    area.value = changed;
+    area.dispatchEvent(new Event("input", { bubbles: true }));   // the existing autosave saves it
+    render(checkedMessage(countFlags(changed) + otherPagesCount(page)), flag.start);
+  }
+
+  function otherPagesCount(page) {
+    return areas.reduce((sum, area, i) => sum + (i === page ? 0 : countFlags(area.value)), 0);
+  }
+
+  // Where the owner is now: the textarea with focus and its caret, or nothing.
+  function here() {
+    const page = areas.indexOf(document.activeElement);
+    if (page < 0) return null;
+    const area = areas[page];
+    const collapsed = area.selectionStart === area.selectionEnd;
+    return { page, start: collapsed ? area.selectionStart - 1 : area.selectionStart };
+  }
+
+  function goNext() {
+    const target = nextFlag(texts(), here());
+    if (target) select(target.page, target.flag);
+  }
+
+  function button(label, className, onClick, extra) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = className;
+    b.textContent = label;
+    b.addEventListener("click", onClick);
+    if (extra) Object.keys(extra).forEach((k) => b.setAttribute(k, extra[k]));
+    return b;
+  }
+
+  let message = "";
+
+  // Draw everything that depends on the count: the orientation line, the Next button and the list.
+  // `refocusAt` (a text offset) puts focus back on the list after Mark checked removed the row that had it.
+  function render(statusText, refocusAt) {
+    const pages = texts();
+    const model = listModel(pages, showAll ? Infinity : undefined);
+    if (statusText !== undefined) message = statusText;
+
+    countSpan.textContent = model.total ? " " + countText(model.total) : "";
+
+    if (!mount) {
+      if (!model.total) return;   // nothing to show and nothing shown before
+      mount = document.createElement("div");   // the owner typed a first flag into a letter that had none
+      mount.id = "words-to-check";
+      actions.after(mount);
+    }
+
+    let next = document.getElementById("next-uncertain");
+    if (model.total && !next) {
+      next = button("Next uncertain word", "btn", goNext, { id: "next-uncertain" });
+      actions.appendChild(next);
+    } else if (!model.total && next) {
+      next.remove();
+    }
+
+    mount.textContent = "";
+    if (model.total) {
+      const heading = document.createElement("h2");
+      heading.textContent = "Words to check";
+      heading.id = "words-heading";
+      const list = document.createElement("ul");
+      list.className = "words-list";
+      list.setAttribute("aria-labelledby", "words-heading");
+      model.items.forEach((item) => {
+        const row = document.createElement("li");
+        const word = button(item.flag.word, "flag flag--owner words-list__word", () => select(item.page, item.flag), {
+          "aria-label": (item.flag.kind === "illegible" ? "Illegible word" : item.flag.word) + ", page " + (item.page + 1) + ". Select in the text.",
+        });
+        row.appendChild(word);
+        if (pages.length > 1) {
+          const where = document.createElement("span");
+          where.className = "status";
+          where.textContent = "Page " + (item.page + 1);
+          row.appendChild(where);
+        }
+        if (item.flag.kind === "guess") {
+          row.appendChild(button("Mark checked", "btn", () => markChecked_(item.page, item.flag),
+            { "aria-label": "Mark " + item.flag.word + " checked", "data-mark": "" }));
+        }
+        list.appendChild(row);
+      });
+      mount.append(heading, list);
+      if (model.showAll) {
+        mount.appendChild(button("Show all " + model.total, "btn btn--text", () => { showAll = true; render(); },
+          { id: "show-all-words" }));
+      }
+    }
+    const status = document.createElement("p");
+    status.className = "status";
+    status.id = "words-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.textContent = message;
+    mount.appendChild(status);
+
+    if (refocusAt !== undefined) {
+      const target = mount.querySelector(".words-list [data-mark]") || document.getElementById("next-uncertain") || status;
+      if (target === status) status.tabIndex = -1;
+      target.focus();
+    }
+  }
+
+  // Typing changes the count, and any "Word checked" line is then out of date
+  areas.forEach((area) => area.addEventListener("input", () => render("")));
+  const serverNext = document.getElementById("next-uncertain");   // drawn by the server when the page loads with flags
+  if (serverNext) serverNext.addEventListener("click", goNext);
+  render();
 })();
