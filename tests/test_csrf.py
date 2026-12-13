@@ -92,9 +92,9 @@ def test_upload_details_and_delete_work_with_tokens(csrf_client, models):
     response = csrf_client.post("/upload", data={"file": (io.BytesIO(pdf_bytes(1)), "l.pdf"), "csrf_token": token},
                                 content_type="multipart/form-data")
     assert response.status_code == 200
-    # The page shown after an upload also has the details form, so it has two tokens
+    # The page shown after an upload also has the details form. Every signed-in page also has the Log Out form's token.
     html = response.get_data(as_text=True)
-    assert len(TOKEN_INPUT.findall(html)) == 2
+    assert len(TOKEN_INPUT.findall(html)) == 3  # upload form, details form, Log Out
 
     with models.app.app_context():
         letter = models.Letter.query.one()
@@ -102,14 +102,14 @@ def test_upload_details_and_delete_work_with_tokens(csrf_client, models):
 
     # Details page: the form has a token and saving works with it
     details_token, count = page_token(csrf_client, f"/details?id={letter_id}")
-    assert count == 1
+    assert count == 2  # the details form and Log Out
     response = csrf_client.post("/submit", data={"id": letter_id, "status": "draft", "sender": "Ann",
                                                  "csrf_token": details_token})
     assert response.status_code != 400
 
     # Home page: the delete form has a token and deleting works with it
     token, count = page_token(csrf_client, "/")
-    assert count == 1
+    assert count == 2  # the delete form and Log Out
     csrf_client.post(f"/delete/{letter_id}", data={"csrf_token": token})
     with models.app.app_context():
         assert models.Letter.query.count() == 0

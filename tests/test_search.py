@@ -289,7 +289,7 @@ def test_cannot_delete_someone_elses_letter(client, models):
 def test_delete_requires_login(client, models):
     login(client, "alice")
     letter_id = make_letter(models, "alice", "garden")
-    client.get("/logout")
+    client.post("/logout")
     response = client.post(f"/delete/{letter_id}")
     assert response.status_code == 302 and "/login" in response.headers["Location"]
     with models.app.app_context():

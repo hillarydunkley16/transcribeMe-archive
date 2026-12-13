@@ -132,7 +132,7 @@ def test_another_users_page_looks_like_a_missing_page(client, models, drafter):
     login(client, "alice")
     letter_id = make_letter(models, "alice", "")
     page_id = page_ids(models, letter_id)[0]
-    client.get("/logout")
+    client.post("/logout")
     login(client, "bob")
 
     response = post_draft(client, page_id)

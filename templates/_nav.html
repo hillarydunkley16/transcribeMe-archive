@@ -1,0 +1,14 @@
+{# One row at every width, no collapse. The current page is bold, not only a different color. #}
+<nav class="nav" aria-label="Main">
+    <a class="brand" href="/">TranscribeMe</a>
+    {% if session["user_id"] %}
+        <a href="/upload"{% if request.path == "/upload" %} aria-current="page"{% endif %}>Upload</a>
+        <form action="/logout" method="post" class="nav__form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn--text">Log Out</button>
+        </form>
+    {% else %}
+        <a href="/register"{% if request.path == "/register" %} aria-current="page"{% endif %}>Register</a>
+        <a href="/login"{% if request.path == "/login" %} aria-current="page"{% endif %}>Log In</a>
+    {% endif %}
+</nav>

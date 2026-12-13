@@ -90,7 +90,7 @@ def test_only_the_owner_can_fetch_a_page(client, app, models):
 
     assert client.get(page_url).status_code == 200
 
-    client.get("/logout")
+    client.post("/logout")
     login(client, "bob")
     assert client.get(page_url).status_code == 404
 
@@ -156,7 +156,7 @@ def test_other_user_cannot_fetch_any_page_of_a_multi_image_letter(client, app, m
     urls = ["/upload/" + path for _, path in pages]
     assert [client.get(url).status_code for url in urls] == [200, 200]
 
-    client.get("/logout")
+    client.post("/logout")
     login(client, "bob")
     assert [client.get(url).status_code for url in urls] == [404, 404]
 

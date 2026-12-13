@@ -123,7 +123,7 @@ def login_required(f):
 
     return decorated_function
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 def logout():
     """Log user out"""
 
