@@ -38,7 +38,8 @@ async function autoSaveStatus(inputevent){
             method: 'POST', 
             headers: {
                 'Content-Type': 'application/json',
-                'Accept': 'application/json'
+                'Accept': 'application/json',
+                'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content
             },
             body: JSON.stringify({ letter: letterId.value, status:  inputevent.target.value})
         })

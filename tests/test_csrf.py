@@ -120,7 +120,7 @@ import pathlib
 STATIC = pathlib.Path(__file__).resolve().parent.parent / "static"
 
 
-@pytest.mark.parametrize("path", ["/autosave", "/draft", "/pair"])
+@pytest.mark.parametrize("path", ["/autosave", "/autosave-status", "/draft", "/pair"])
 def test_each_fetch_route_rejects_a_post_without_a_token(csrf_client, path):
     response = csrf_client.post(path, json={}, headers={"Accept": "application/json"})
     assert response.status_code == 400
@@ -146,6 +146,15 @@ def test_scripts_send_the_token_header(script):
     source = (STATIC / script).read_text()
     assert "X-CSRFToken" in source
     assert 'meta[name="csrf-token"]' in source
+
+
+def test_every_fetch_in_a_script_sends_the_token_header():
+    # One header somewhere in a file is not enough: autosave.js makes two calls (text and status)
+    for script in ("autosave.js", "draft.js", "pair.js", "upload.js"):
+        source = (STATIC / script).read_text()
+        calls = len(re.findall(r"\bfetch\(", source))
+        headers = len(re.findall(r"X-CSRFToken", source))
+        assert headers >= calls, f"{script}: {calls} fetch calls but {headers} token headers"
 
 
 def test_phone_upload_needs_no_token(csrf_client):
