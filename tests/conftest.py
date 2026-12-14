@@ -51,9 +51,7 @@ def app(app_module):
     flask_app.config["TESTING"] = True
     with flask_app.app_context():
         app_module.db.drop_all()
-        app_module.db.session.execute(app_module.text("DROP TABLE IF EXISTS letters_fts"))
         app_module.db.create_all()
-        app_module.search.init_search_index()
     upload_folder = flask_app.config["UPLOAD_FOLDER"]
     shutil.rmtree(upload_folder, ignore_errors=True)
     os.makedirs(upload_folder)

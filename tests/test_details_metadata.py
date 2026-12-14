@@ -1,57 +1,125 @@
-from conftest import login
-from test_search import found, make_letter, page_ids
+import io 
+import os
 
+from conftest import login, pdf_bytes, JPG_BYTES, PNG_BYTES
+from tests.test_upload import letters_and_pages
 
-def get_letter(models, letter_id):
-    with models.app.app_context():
-        letter = models.db.session.get(models.Letter, letter_id)
-        return letter.sender, letter.recipient, letter.letter_date
+def upload(client, files):
+    """POST to /upload. files is a list of (bytes, filename) pairs."""
+    data = {
+        "file": [(io.BytesIO(content), name) for content, name in files],
+        "sender": "Ada",
+        "recipient": "Charles",
+        "date": "1843-07-01",
+    }
+    return client.post("/upload", data=data, content_type="multipart/form-data")
 
+def test_single_letter(client, app, models):
+    login(client)
+    response = upload(client, [(pdf_bytes(2), "letter.pdf")])
+    assert response.status_code == 200
+    assert b"File uploaded successfully" in response.data
+    letters, pages = letters_and_pages(app, models)
+    assert [name for _, name in letters] == ["letter.pdf"]
+    assert [number for number, _ in pages] == [1, 2]
+    for _, path in pages:
+        assert os.path.isfile(os.path.join(app.config["UPLOAD_FOLDER"], path))
+    edited_data = {
+        "id": 1, 
+        "sender": "Hillary",
+        "recipient": "Lucas",
+        "letter_date": "1899-09-01",
+        "status": "draft"
+    }
+    client.post("/submit", data= edited_data, content_type = "multipart/form-data")
+    with app.app_context():
+        letter = models.Letter.query.get(edited_data["id"])
+        assert letter.sender == "Hillary"
+        assert letter.recipient == "Lucas"
+        assert letter.status == "draft"
 
-def test_details_page_has_inputs_with_current_values(client, models):
-    login(client, "alice")
-    letter_id = make_letter(models, "alice", "text", sender="Ada", recipient="Charles")
-    body = client.get("/details", query_string={"id": letter_id}).get_data(as_text=True)
-    assert 'name="sender"' in body and 'value="Ada"' in body
-    assert 'name="recipient"' in body and 'value="Charles"' in body
-    assert 'name="date"' in body and 'value="1843-07-01"' in body
+def test_unchanged_fields(client, app, models):
+    login(client)
+    response = upload(client, [(pdf_bytes(2), "letter.pdf")])
+    assert response.status_code == 200
+    assert b"File uploaded successfully" in response.data
+    edited_data = {
+        "id": 1, 
+        "status": "draft",
+    }
+    client.post("/submit", data= edited_data, content_type = "multipart/form-data")
+    with app.app_context(): 
+        letter = models.Letter.query.get(edited_data["id"])
+        assert letter.sender == "Ada"
+        assert letter.recipient == "Charles"
+        assert letter.letter_date == "1843-07-01"
 
+def test_other_user(client, app, models): 
+    login(client)
+    response = upload(client, [(pdf_bytes(2), "letter.pdf")])
+    assert response.status_code == 200
+    assert b"File uploaded successfully" in response.data
+    letters, pages = letters_and_pages(app, models)
+    assert [name for _, name in letters] == ["letter.pdf"]
+    assert [number for number, _ in pages] == [1, 2]
+    for _, path in pages:
+        assert os.path.isfile(os.path.join(app.config["UPLOAD_FOLDER"], path))
 
-def test_submit_saves_edited_metadata(client, models):
-    login(client, "alice")
-    letter_id = make_letter(models, "alice", "text", sender="", recipient="")
-    page_id = page_ids(models, letter_id)[0]
-    response = client.post("/submit", data={"id": letter_id, "status": "draft", str(page_id): "text",
-                                            "sender": "Winifred", "recipient": "Sam", "date": "1900-02-03"})
-    assert response.status_code == 302
-    assert get_letter(models, letter_id) == ("Winifred", "Sam", "1900-02-03")
+    login(client, "bob", "bob123")
+    edited_data = {
+        "id": 1, 
+        "sender": "Hillary",
+        "recipient": "Lucas",
+        "letter_date": "1899-09-01",
+        "status": "draft"
+    }
+    client.post("/submit", data= edited_data, content_type = "multipart/form-data")
+    with app.app_context(): 
+        letter = models.Letter.query.get(edited_data["id"])
+        assert letter.sender == "Ada"
+        assert letter.recipient == "Charles"
+        assert letter.letter_date == "1843-07-01"
 
+# inputs = {
+    #     "sender": "Grandma Ruth",
+    #     "recipient": "Grandpa Joe",
+    #     "date": "1944-09-01"
 
-def test_edited_sender_is_searchable(client, models):
-    login(client, "alice")
-    letter_id = make_letter(models, "alice", "text", filename="findme.png", sender="")
-    client.post("/submit", data={"id": letter_id, "status": "draft", "sender": "Winifred"})
-    assert "findme.png" in found(client, "winifred")
+    # }
 
+def test_three_inputs_details(client, app, models):
+    login(client)
+    upload(client, [(pdf_bytes(2), "letter.pdf")])
+    letters, pages = letters_and_pages(app, models)
+    letter_id, _ = letters[0]
+    assert [name for _, name in letters] == ["letter.pdf"]
+    assert [number for number, _ in pages] == [1, 2]
+    for _, path in pages:
+        assert os.path.isfile(os.path.join(app.config["UPLOAD_FOLDER"], path))
+    response = client.get("/details", query_string={"id": letter_id})
+    assert response.status_code == 200
+    assert b'name="sender"' in response.data
+    assert b'name="recipient"' in response.data
+    assert b'name="date"' in response.data
+    assert b'value="Ada"' in response.data
+    assert b'value="Charles"' in response.data
+    assert b'value="1843-07-01"' in response.data
 
-def test_fields_missing_from_the_form_keep_their_old_value(client, models):
-    login(client, "alice")
-    letter_id = make_letter(models, "alice", "text", sender="Ada", recipient="Charles")
-    client.post("/submit", data={"id": letter_id, "status": "draft"})
-    assert get_letter(models, letter_id) == ("Ada", "Charles", "1843-07-01")
-
-
-def test_metadata_html_is_escaped_in_the_inputs(client, models):
-    login(client, "alice")
-    letter_id = make_letter(models, "alice", "text", sender='"><script>alert(1)</script>')
-    body = client.get("/details", query_string={"id": letter_id}).get_data(as_text=True)
-    assert "<script>alert(1)</script>" not in body
-
-
-def test_cannot_edit_someone_elses_letter(client, models):
-    login(client, "alice")
-    login(client, "bob")
-    letter_id = make_letter(models, "alice", "text", sender="Ada")
-    response = client.post("/submit", data={"id": letter_id, "status": "draft", "sender": "Mallory"})
-    assert response.status_code == 400
-    assert get_letter(models, letter_id)[0] == "Ada"
+def test_submit(client, app, models):
+    login(client)
+    upload(client, [(pdf_bytes(2), "letter.pdf")])
+    letters, pages = letters_and_pages(app, models)
+    letter_id, _ = letters[0]
+   
+    with app.app_context(): 
+       page = models.Page.query.filter_by(letter_id=letter_id, page_number=1).first()
+       page_id = page.id
+    data = {
+    "id": letter_id,
+    "status": "draft",
+    str(page_id): "abc 123",
+    }
+    client.post("/submit", data = data)
+    with app.app_context():
+        page = models.Page.query.filter_by(letter_id=letter_id, page_number=1).first()
+        assert page.transcription == "abc 123"

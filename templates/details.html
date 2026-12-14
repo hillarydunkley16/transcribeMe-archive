@@ -13,16 +13,18 @@
 {% if pages%}
 <!-- make a page to dynamically view a given letter and update the transcription -->
     <form action = "/submit" method = "post">
+       
+        <input type ="text" name="sender" value="{{letter.sender or '' }}"  >
+        
+        
+        <input type ="text" name="recipient" value="{{letter.recipient or ''}}">
+        
+        <input type ="date" name="date" value="{{letter.letter_date or 'Date'}}">
+        
     <div id="tags_container" data-tags='{{ letter.tags | map(attribute="name") | list | tojson }}'></div>
+    
     <input name = "id" value = "{{letter.id}}" type = "hidden" />
-    <div class="row mb-3">
-        <div class="col-md-4"><label class="form-label" for="sender">Sender</label>
-            <input class="form-control" id="sender" name="sender" type="text" value="{{ letter.sender or '' }}"></div>
-        <div class="col-md-4"><label class="form-label" for="recipient">Recipient</label>
-            <input class="form-control" id="recipient" name="recipient" type="text" value="{{ letter.recipient or '' }}"></div>
-        <div class="col-md-4"><label class="form-label" for="date">Date</label>
-            <input class="form-control" id="date" name="date" type="date" value="{{ letter.letter_date or '' }}"></div>
-    </div>
+   
     <select name = "status">
         <option value ="draft" {% if letter.status != "reviewed" %}selected{% endif %}>
             Draft
@@ -49,13 +51,6 @@
             {% endif %}
         </div>
         <div class="col-md-6">
-            {% set preview = previews.get(page.id) if previews else none %}
-            {% if preview %}
-            <div class="matches" aria-label="Matches for {{ query }}">
-                <strong>Matches for "{{ query }}":</strong>
-                <div>{{ preview }}</div>
-            </div>
-            {% endif %}
             <textarea class="float-right form-control form-control-lg" placeholder = "Transcription text here..." name = "{{page.id}}">{{ page.transcription or "" }}</textarea>
             <p></p>
         </div>

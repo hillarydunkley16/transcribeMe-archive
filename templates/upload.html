@@ -14,16 +14,6 @@
         <input type = "date" name = "date" placeholder="Date">
         <button type = "submit">Upload File</button>
    </form>
-   <div id="phoneUpload" class="my-3">
-       <button type="button" id="phoneBtn">Upload from phone</button>
-       <div id="phonePanel" hidden>
-           <div id="phoneQr" style="max-width: 220px;"></div>
-           <p>Or open this on your phone: <code id="phoneUrl"></code></p>
-           <p id="phoneLocalhost" hidden><strong>Your phone can't reach "localhost".</strong> Open this site by your computer's own Wi-Fi address (it looks like 192.168.x.x:5000, with the numbers replaced by your computer's; on a Mac, run "ipconfig getifaddr en0" in Terminal), then make a new code.</p>
-           <p id="phoneStatus" role="status"></p>
-       </div>
-   </div>
-   <script src="{{ url_for('static', filename='pair.js') }}" defer></script>
    {% if success_message %}
     <p>{{ success_message }}</p>
     

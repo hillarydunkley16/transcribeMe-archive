@@ -16,7 +16,7 @@ document.addEventListener("DOMContentLoaded", function(){
     });
 
     function applyFilters(){
-        // Keyword search runs on the server (the search form); date and tag filter the rows it returned
+        // Date and tag filter the rows on the page
         const selectedDate = datePicker.value;
         const selectedTag = tagFilter.value;
         data.forEach((item) => {

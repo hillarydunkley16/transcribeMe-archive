@@ -1,6 +1,6 @@
 import os
 from functools import wraps
-from flask import Flask, flash, redirect, render_template, request, session, make_response, send_from_directory, abort, jsonify, url_for
+from flask import Flask, flash, redirect, render_template, request, session, send_from_directory, abort, jsonify
 from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime, timedelta
@@ -45,35 +45,14 @@ IMAGE_SIGNATURES = {
 # Reject request bodies over 25 MB (Flask raises RequestEntityTooLarge, handled below)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
 from models import Letter, User, Page, Tag  # noqa: E402
-import search  # noqa: E402
-import pairing  # noqa: E402
-
-LINK_EXPIRED = "This link has expired. Generate a new code on your computer."
-
-
-def phone_response(template, status=200, **context):
-    """A phone page. The token is in the URL, so keep it out of Referer headers and caches."""
-    response = make_response(render_template(template, **context), status)
-    response.headers["Referrer-Policy"] = "no-referrer"
-    response.headers["Cache-Control"] = "no-store"
-    return response
 
 
 @app.errorhandler(RequestEntityTooLarge)
 def file_too_large(error):
-    if request.path.startswith("/m/"):
-        token = (request.view_args or {}).get("token", "")
-        if not pairing.is_usable(token):
-            return phone_response("phone_message.html", 404, title="Link expired", message=LINK_EXPIRED)
-        return phone_response("phone_upload.html", 413, token=token,
-                              error_message="Those photos are too large. The limit is 25 MB in total, so send fewer photos at a time.")
     return render_template("upload.html", error_message="That file is too large. The limit is 25 MB."), 413
 
 with app.app_context():
     db.create_all()
-    search.init_search_index()
-
-app.add_template_filter(search.highlight_markup, "highlight")
 
 def login_required(f):
     """
@@ -138,15 +117,9 @@ def index():
     for letter_id, name in tag_rows:
         tags_by_letter.setdefault(letter_id, []).append(name)
 
-    letters = [{**row, "tags": tags_by_letter.get(row["id"], []), "snippet": None} for row in rows]
-    query = request.args.get("q", "").strip()
-    has_letters = bool(letters)
-    matches = search.search_letters(session["user_id"], query)
-    if matches is not None:
-        # Keep only matching letters, best match first, each with its highlighted snippet
-        by_id = {letter["id"]: letter for letter in letters}
-        letters = [{**by_id[letter_id], "snippet": snippet} for letter_id, snippet in matches if letter_id in by_id]
-    return render_template("index.html", letters = letters, query = query, searched = matches is not None, has_letters = has_letters)
+    letters = [{**row, "tags": tags_by_letter.get(row["id"], [])} for row in rows]
+    return render_template("index.html", letters = letters, has_letters = bool(letters))
+
 @app.route("/details")
 @login_required
 def details():
@@ -157,10 +130,7 @@ def details():
     letter = db.session.execute(db.select(Letter).filter_by(id=letter_id, owner_id = session["user_id"])).scalars().first()
     if letter is None:
         abort(404)
-    query = request.args.get("q", "").strip()
-    # With a search, each page gets a read-only preview of its transcription with the matches highlighted
-    previews = {page.id: search.highlight_terms(page.transcription, query) for page in letter.pages} if query else {}
-    return render_template("details.html", letter = letter, pages = letter.pages, query = query, previews = previews)
+    return render_template("details.html", letter = letter, pages = letter.pages)
     
     
 @app.route("/upload", methods=["GET", "POST"])
@@ -176,54 +146,6 @@ def upload():
         except UploadRejected as rejected:
             return render_template("upload.html", error_message=rejected.message), rejected.status
         return render_template("upload.html", success_message = "File uploaded successfully", pages = pages, id = letter_object.id )
-
-@app.route("/pair", methods=["POST"])
-@login_required
-def create_pairing():
-    """Start a phone pairing for the logged-in user. The raw token only appears in the two URLs returned."""
-    token = pairing.create_pairing(session["user_id"])
-    url = url_for("phone_upload", token=token, _external=True)
-    response = jsonify(url=url, svg=pairing.qr_svg(url), expires_in=pairing.LIFETIME_SECONDS,
-                       status_url=url_for("pair_status", token=token))
-    response.headers["Cache-Control"] = "no-store"
-    return response
-
-
-@app.route("/pair/<token>/status")
-@login_required
-def pair_status(token):
-    """Where the phone upload is at. Only the user who made the pairing can ask."""
-    status = pairing.pairing_status(token, session["user_id"])
-    if status is None:
-        abort(404)
-    response = jsonify(status)
-    response.headers["Cache-Control"] = "no-store"
-    return response
-
-
-@app.route("/m/<token>", methods=["GET", "POST"])
-def phone_upload(token):
-    """The phone's page. No login: the unguessable one-time token in the URL is the credential."""
-    if request.method == "GET":
-        if not pairing.is_usable(token):
-            return phone_response("phone_message.html", 404, title="Link expired", message=LINK_EXPIRED)
-        return phone_response("phone_upload.html", token=token)
-
-    # Read the files first: a too-large request fails here, before the token is spent
-    uploads = request.files.getlist("file")
-    claimed = pairing.claim_pairing(token)
-    if claimed is None:
-        return phone_response("phone_message.html", 404, title="Link expired", message=LINK_EXPIRED)
-    pairing_id, user_id = claimed
-    try:
-        create_letter_from_uploads(
-            user_id, uploads, "", "", "", images_only=True,
-            before_commit=lambda letter: pairing.finish_pairing(pairing_id, letter.id))
-    except UploadRejected as rejected:
-        pairing.release_pairing(pairing_id)
-        return phone_response("phone_upload.html", rejected.status, token=token, error_message=rejected.message)
-    return phone_response("phone_message.html", 200, title="Sent", message="Your photos are on their way. Check your computer.")
-
 
 @app.route('/upload/<path:filename>')
 @login_required
@@ -249,10 +171,9 @@ class UploadRejected(Exception):
         self.status = status
 
 
-def create_letter_from_uploads(owner_id, uploads, sender, recipient, date, images_only=False, before_commit=None):
+def create_letter_from_uploads(owner_id, uploads, sender, recipient, date):
     """Validate the uploaded files and save them as one letter owned by owner_id.
-    Returns (letter, pages). Raises UploadRejected, with nothing saved, if anything is wrong.
-    before_commit(letter) runs in the same transaction, just before the commit."""
+    Returns (letter, pages). Raises UploadRejected, with nothing saved, if anything is wrong."""
     uploads = [f for f in uploads if f and f.filename]
 
     # Validate before anything is written to disk or the database
@@ -264,8 +185,6 @@ def create_letter_from_uploads(owner_id, uploads, sender, recipient, date, image
         extension = os.path.splitext(name)[1].lower()
         if extension not in ALLOWED_EXTENSIONS:
             raise UploadRejected("Only PDF, PNG and JPG files are allowed.")
-        if images_only and extension == ".pdf":
-            raise UploadRejected("Only PNG and JPG photos can be sent from a phone.")
         files.append((name, extension, f))
     is_pdf = any(extension == ".pdf" for _, extension, _ in files)
     if is_pdf and len(files) > 1:
@@ -285,9 +204,6 @@ def create_letter_from_uploads(owner_id, uploads, sender, recipient, date, image
             pages = split_pdf_to_individual_files({first_name}, f'{folder}/{id_string}', folder, letter_object.id)
         else:
             pages = save_images_as_pages(files, folder, letter_object.id)
-        search.reindex_letter(letter_object.id)
-        if before_commit:
-            before_commit(letter_object)
         db.session.commit()
     except Exception as error:
         # Not a readable file (or something else failed): undo the Letter/Page rows and remove the folder
@@ -383,19 +299,18 @@ def submit_pages():
             if text_value is not None:
                 page.transcription = text_value
 
-        # Letter details: only overwrite what the form actually sent
-        for field, column in (("sender", "sender"), ("recipient", "recipient"), ("date", "letter_date")):
-            value = request.form.get(field)
-            if value is not None:
-                setattr(letter, column, value.strip())
-
         # Replace the letter's tags with the submitted set (trimmed, de-duplicated, order kept)
         names = list(dict.fromkeys(t.strip() for t in request.form.getlist('tag') if t.strip()))
         letter.tags = [Tag(name=n) for n in names]
-        
+       
+        if request.form.get("sender") is not None: 
+             letter.sender = request.form.get("sender")
+        if request.form.get("recipient") is not None: 
+            letter.recipient = request.form.get("recipient")
+        if request.form.get("date") is not None: 
+            letter.letter_date = request.form.get("date")
         print("LETTER: ", letter)
         letter.status = status
-        search.reindex_letter(letter.id)
         db.session.commit()
 
         # print("pages: ", pages)
@@ -438,7 +353,6 @@ def autosave():
     page.transcription = data.get("transcription")
     print("PAGE TRANSCRIPTION IS NOW: ", page.transcription)
     try:
-        search.reindex_letter(page.letter_id)
         db.session.commit()
         return jsonify(status = "saved", code= 200)
     except SQLAlchemyError:
@@ -536,7 +450,7 @@ def apology(message, code=400):
 @login_required
 def delete(letter_id): 
     """
-    Delete one of the user's own letters with all its pages (and its search row).
+    Delete one of the user's own letters with all its pages.
     Someone else's letter looks the same as a missing one: 404.
     """
     letter = db.session.execute(db.select(Letter).filter_by(id=letter_id, owner_id = session["user_id"])).scalars().first()
@@ -545,7 +459,6 @@ def delete(letter_id):
     for page in letter.pages: 
         db.session.delete(page)
     db.session.delete(letter)
-    search.remove_letter(letter_id)
     db.session.commit()
     flash('Item deleted successfully.')
     return redirect("/")
