@@ -1,0 +1,12 @@
+Job
+Node.js   General software engineer concepts:
+React      MVC, OOP etc, Python
+GraphQL instead of REST APIs
+Penny AI Agent thoughts.
+For someone not signed in when you go back
+& forth from classic & Penny, the old Agent
+search isn't saved
+Issue with not continuing ask for additional
+booking after selecting flights. Could be more
+pushy with additional booking after selecting
+one vertical for purchase

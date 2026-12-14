@@ -80,12 +80,6 @@ def test_other_user(client, app, models):
         assert letter.recipient == "Charles"
         assert letter.letter_date == "1843-07-01"
 
-# inputs = {
-    #     "sender": "Grandma Ruth",
-    #     "recipient": "Grandpa Joe",
-    #     "date": "1944-09-01"
-
-    # }
 
 def test_three_inputs_details(client, app, models):
     login(client)

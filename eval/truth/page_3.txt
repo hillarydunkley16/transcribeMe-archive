@@ -1,0 +1,23 @@
+Coffee Chat w/ Ria Panda
+Current Role: Solution Engineer @ Salesforce
+moved from associate ~~to~~ SE to SE in 1 year
+Had a previous internship w/ Salesforce in
+customer Success
+1) What made you return to Salesforce after
+your internship
+~~2) How did you gain the technical depth
+for solution engineering~~
+2) How did you grow so rapidly in your role
+3) How does ~~support~~ pre-sales / post sales
+engineering differ from the support side
+work you did a Odoo
+4) How do you handle a technical question
+that you don't know the answer to yet?
+5) How much of your work involves AI and
+agents?
+6) What surprised you / something you learned
+when you started working as an SE?
+7) What are customer ~~attitudes~~ on AI?
+8) I'm exploring roles that blend AI engineering
+w/ customer facing work. How would
+you think about that path?

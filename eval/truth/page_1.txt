@@ -1,0 +1,23 @@
+=== eval/pages/page_1.jpg
+Priceline Notes
+Penny → Priceline's AI-agent system that
+uses 10+ agents w/ Anthropic Claude, example of
+agentic commerce.
+Connects to databases w/ inventory, pricing &
+booking, & protected transaction path is important
+CTO → Sejal Amin
+Penny uses a live interactive map, a preference
+layer
+↪ relevant for frontend
+Google Cloud & OpenAI used for search & voice
+Uses AI powered translation
+Booking can be done in chat
+Organization has moved into product-specific
+teams, ie. Flights, [illegible] Hotels, Mobility etc.
+25+ year company, 1800+ employees,
+~~~850 in the US~~ ~1300 in the US
+→ This was under Amin's leadership
+Coding is 20% of what an engineer does.
+Requirements, A.C & Specs, Test suites,
+Incident Responses
+212

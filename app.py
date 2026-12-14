@@ -53,6 +53,7 @@ def file_too_large(error):
 
 with app.app_context():
     db.create_all()
+   
 
 def login_required(f):
     """
@@ -281,9 +282,6 @@ def split_pdf_to_individual_files(filename, input_path, output_dir, id):
 def submit_pages():
     if request.method == "POST":
         
-        print("IN SUBMIT FUNCTION")
-        print(request.form)
-        print(request.form.getlist('tag'))
         #   user = User.query.filter_by(username=request.form.get("username")).first()
         # get pages by filtering by letter id and user id
         letter_id = request.form.get('id', type=int)
